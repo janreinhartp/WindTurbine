@@ -1,0 +1,177 @@
+/*————————————————————————————————————————Header file declaration————————————————————————————————————————*/
+#include "data_logger.h"
+#include "sensor.h"
+#include "pulse_controller.h"
+#include "bsp_ds3231.h"
+#include "bsp_sd.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdio.h>
+#include <string.h>
+/*——————————————————————————————————————Header file declaration end——————————————————————————————————————*/
+
+/*——————————————————————————————————————————Variable declaration—————————————————————————————————————————*/
+
+#define LOGGER_TASK_NAME      "data_logger"
+#define LOGGER_TASK_STACK     8192
+#define LOGGER_TASK_PRIORITY  5
+#define LOGGER_PERIOD_MS      1000
+#define LOGGER_CORE           1
+
+#define LOG_CSV_HEADER  "Timestamp,Voltage,Ampere,Power,RPM,WindFlow\n"
+
+static char s_current_path[64] = {0};
+static uint8_t s_current_date  = 0;
+static uint8_t s_current_month = 0;
+static uint16_t s_current_year = 0;
+
+/* Month abbreviations */
+static const char *s_months[] = {
+    "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
+
+/*————————————————————————————————————————Variable declaration end———————————————————————————————————————*/
+
+/*—————————————————————————————————————————Internal functions————————————————————————————————————————————*/
+
+/**
+ * @brief Build the log file path from date: /sdcard/YYYY-MM-DD-log.csv
+ */
+static void build_log_path(const ds3231_time_t *time)
+{
+    snprintf(s_current_path, sizeof(s_current_path),
+             "%s/%04d-%02d-%02d-log.csv",
+             SD_MOUNT_POINT, time->year, time->month, time->date);
+}
+
+/**
+ * @brief Ensure the correct log file is open for today's date.
+ *        Creates a new file with CSV header if needed.
+ */
+static bool ensure_log_file(const ds3231_time_t *time)
+{
+    /* Check if date changed (daily rotation) */
+    if (time->date != s_current_date || time->month != s_current_month ||
+        time->year != s_current_year) {
+        build_log_path(time);
+
+        /* Check if file exists, if not write header */
+        FILE *f = fopen(s_current_path, "r");
+        if (f == NULL) {
+            /* New file — write header */
+            f = fopen(s_current_path, "w");
+            if (f == NULL) {
+                DATA_LOG_ERROR("Failed to create log file: %s", s_current_path);
+                return false;
+            }
+            fprintf(f, LOG_CSV_HEADER);
+            fclose(f);
+            DATA_LOG_INFO("Created new log file: %s", s_current_path);
+        } else {
+            fclose(f);
+            DATA_LOG_INFO("Appending to existing log file: %s", s_current_path);
+        }
+
+        /* Only cache the date after successful file verification */
+        s_current_date  = time->date;
+        s_current_month = time->month;
+        s_current_year  = time->year;
+    }
+    return true;
+}
+
+/**
+ * @brief Data logger task — logs sensor data to SD card every second
+ */
+static void data_logger_task(void *pvParameters)
+{
+    TickType_t last_wake = xTaskGetTickCount();
+
+    DATA_LOG_INFO("Data logger task started (period=%dms)", LOGGER_PERIOD_MS);
+
+    while (1) {
+        /* Wait for exact period */
+        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(LOGGER_PERIOD_MS));
+
+        /* Check SD card is mounted */
+        if (!sd_is_mounted()) {
+            DATA_LOG_DEBUG("SD card not mounted, skipping log");
+            continue;
+        }
+
+        /* Read RTC time */
+        ds3231_time_t rtc_time = {0};
+        esp_err_t err = ds3231_get_time(&rtc_time);
+        if (err != ESP_OK) {
+            DATA_LOG_ERROR("Failed to read RTC time");
+            continue;
+        }
+
+        /* Ensure correct log file for today */
+        if (!ensure_log_file(&rtc_time)) {
+            continue;
+        }
+
+        /* Read sensor data */
+        float voltage   = sensor_read_voltage();
+        float ampere    = sensor_read_ampere();
+
+        /* Skip if voltage or ampere is negative (invalid reading) */
+        if (voltage < 0.0f || ampere < 0.0f) {
+            DATA_LOG_DEBUG("Invalid sensor reading (V=%.3f, A=%.3f), skipping", voltage, ampere);
+            continue;
+        }
+
+        float power     = voltage * ampere;
+        float rpm       = pulse_controller_read_rpm();
+        float wind_flow = pulse_controller_read_wind_flow();
+
+        /* Format timestamp */
+        const char *month_str = (rtc_time.month >= 1 && rtc_time.month <= 12)
+                                ? s_months[rtc_time.month] : "???";
+
+        /* Append to CSV file */
+        FILE *f = fopen(s_current_path, "a");
+        if (f == NULL) {
+            DATA_LOG_ERROR("Failed to open log file: %s", s_current_path);
+            continue;
+        }
+
+        fprintf(f, "%02d-%s-%04d %02d:%02d:%02d,%.3f,%.3f,%.0f,%.1f,%.3f\n",
+                rtc_time.date, month_str, rtc_time.year,
+                rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
+                voltage, ampere, power, rpm, wind_flow);
+        fclose(f);
+
+        /* Also log to serial console */
+        DATA_LOG_INFO("%02d-%s-%04d %02d:%02d:%02d | V=%.3f A=%.3f P=%.0f RPM=%.1f Flow=%.3f",
+                      rtc_time.date, month_str, rtc_time.year,
+                      rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
+                      voltage, ampere, power, rpm, wind_flow);
+    }
+}
+
+/*———————————————————————————————————————Internal functions end——————————————————————————————————————————*/
+
+/*—————————————————————————————————————————Functional function———————————————————————————————————————————*/
+
+esp_err_t data_logger_start(void)
+{
+    BaseType_t ret = xTaskCreatePinnedToCore(data_logger_task,
+                                              LOGGER_TASK_NAME,
+                                              LOGGER_TASK_STACK,
+                                              NULL,
+                                              LOGGER_TASK_PRIORITY,
+                                              NULL,
+                                              LOGGER_CORE);
+    if (ret != pdPASS) {
+        DATA_LOG_ERROR("Failed to create data logger task");
+        return ESP_FAIL;
+    }
+
+    DATA_LOG_INFO("Data logger started (core=%d)", LOGGER_CORE);
+    return ESP_OK;
+}
+
+/*———————————————————————————————————————Functional function end—————————————————————————————————————————*/

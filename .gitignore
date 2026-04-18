@@ -1,0 +1,18 @@
+# Build output
+build/
+
+# Managed components (downloaded by IDF component manager)
+managed_components/
+
+# SDKConfig backup
+sdkconfig.old
+
+# IDE and editor files
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+Thumbs.db
+.DS_Store
