@@ -7,6 +7,7 @@
 
 lv_obj_t * uic_lblErrorStartUp;
 lv_obj_t * uic_btnGauges;
+lv_obj_t * uic_btnRecentData;
 lv_obj_t * uic_btnData;
 lv_obj_t * uic_btnSettings;
 lv_obj_t * uic_MainMenu;
@@ -16,6 +17,8 @@ lv_obj_t * ui_btnSettings = NULL;
 lv_obj_t * ui_Label3 = NULL;
 lv_obj_t * ui_btnData = NULL;
 lv_obj_t * ui_Label2 = NULL;
+lv_obj_t * ui_btnRecentData = NULL;
+lv_obj_t * ui_LabelRecentData = NULL;
 lv_obj_t * ui_btnGauges = NULL;
 lv_obj_t * ui_Label1 = NULL;
 lv_obj_t * ui_label = NULL;
@@ -38,6 +41,15 @@ void ui_event_btnData(lv_event_t * e)
 
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_Data, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, &ui_Data_screen_init);
+    }
+}
+
+void ui_event_btnRecentData(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        _ui_screen_change(&ui_RecentData, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, &ui_RecentData_screen_init);
     }
 }
 
@@ -69,9 +81,9 @@ void ui_MainMenu_screen_init(void)
     lv_obj_remove_flag(ui_nav, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     ui_btnSettings = lv_button_create(ui_nav);
-    lv_obj_set_width(ui_btnSettings, 250);
+    lv_obj_set_width(ui_btnSettings, 210);
     lv_obj_set_height(ui_btnSettings, 100);
-    lv_obj_set_x(ui_btnSettings, 290);
+    lv_obj_set_x(ui_btnSettings, 360);
     lv_obj_set_y(ui_btnSettings, 0);
     lv_obj_set_align(ui_btnSettings, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnSettings, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
@@ -87,7 +99,7 @@ void ui_MainMenu_screen_init(void)
     lv_obj_set_style_text_color(ui_btnSettings, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_btnSettings, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_btnSettings, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_btnSettings, &lv_font_montserrat_42, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_btnSettings, &lv_font_montserrat_34, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(ui_btnSettings, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(ui_btnSettings, 255, LV_PART_MAIN | LV_STATE_PRESSED);
 
@@ -98,8 +110,10 @@ void ui_MainMenu_screen_init(void)
     lv_label_set_text(ui_Label3, "SETTINGS");
 
     ui_btnData = lv_button_create(ui_nav);
-    lv_obj_set_width(ui_btnData, 250);
+    lv_obj_set_width(ui_btnData, 210);
     lv_obj_set_height(ui_btnData, 100);
+    lv_obj_set_x(ui_btnData, -120);
+    lv_obj_set_y(ui_btnData, 0);
     lv_obj_set_align(ui_btnData, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnData, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_remove_flag(ui_btnData, LV_OBJ_FLAG_SCROLLABLE);
@@ -124,10 +138,39 @@ void ui_MainMenu_screen_init(void)
     lv_obj_set_align(ui_Label2, LV_ALIGN_CENTER);
     lv_label_set_text(ui_Label2, "DATA");
 
+    ui_btnRecentData = lv_button_create(ui_nav);
+    lv_obj_set_width(ui_btnRecentData, 210);
+    lv_obj_set_height(ui_btnRecentData, 100);
+    lv_obj_set_x(ui_btnRecentData, 120);
+    lv_obj_set_y(ui_btnRecentData, 0);
+    lv_obj_set_align(ui_btnRecentData, LV_ALIGN_CENTER);
+    lv_obj_add_flag(ui_btnRecentData, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_remove_flag(ui_btnRecentData, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(ui_btnRecentData, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_btnRecentData, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_btnRecentData, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(ui_btnRecentData, lv_color_hex(0x27AE60), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_opa(ui_btnRecentData, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(ui_btnRecentData, 3, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_side(ui_btnRecentData, LV_BORDER_SIDE_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_btnRecentData, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(ui_btnRecentData, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_btnRecentData, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(ui_btnRecentData, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_btnRecentData, &lv_font_montserrat_34, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_btnRecentData, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(ui_btnRecentData, 255, LV_PART_MAIN | LV_STATE_PRESSED);
+
+    ui_LabelRecentData = lv_label_create(ui_btnRecentData);
+    lv_obj_set_width(ui_LabelRecentData, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_LabelRecentData, LV_SIZE_CONTENT);
+    lv_obj_set_align(ui_LabelRecentData, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_LabelRecentData, "RECENT");
+
     ui_btnGauges = lv_button_create(ui_nav);
-    lv_obj_set_width(ui_btnGauges, 250);
+    lv_obj_set_width(ui_btnGauges, 210);
     lv_obj_set_height(ui_btnGauges, 100);
-    lv_obj_set_x(ui_btnGauges, -290);
+    lv_obj_set_x(ui_btnGauges, -360);
     lv_obj_set_y(ui_btnGauges, 0);
     lv_obj_set_align(ui_btnGauges, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnGauges, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
@@ -194,10 +237,12 @@ void ui_MainMenu_screen_init(void)
 
     lv_obj_add_event_cb(ui_btnSettings, ui_event_btnSettings, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnData, ui_event_btnData, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_btnRecentData, ui_event_btnRecentData, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnGauges, ui_event_btnGauges, LV_EVENT_ALL, NULL);
     uic_MainMenu = ui_MainMenu;
     uic_btnSettings = ui_btnSettings;
     uic_btnData = ui_btnData;
+    uic_btnRecentData = ui_btnRecentData;
     uic_btnGauges = ui_btnGauges;
     uic_lblErrorStartUp = ui_lblErrorStartUp;
 
@@ -216,6 +261,9 @@ void ui_MainMenu_screen_destroy(void)
     uic_btnData = NULL;
     ui_btnData = NULL;
     ui_Label2 = NULL;
+    uic_btnRecentData = NULL;
+    ui_btnRecentData = NULL;
+    ui_LabelRecentData = NULL;
     uic_btnGauges = NULL;
     ui_btnGauges = NULL;
     ui_Label1 = NULL;

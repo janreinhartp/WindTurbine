@@ -21,6 +21,9 @@ extern lv_obj_t * ui_Label3;
 extern void ui_event_btnData(lv_event_t * e);
 extern lv_obj_t * ui_btnData;
 extern lv_obj_t * ui_Label2;
+extern void ui_event_btnRecentData(lv_event_t * e);
+extern lv_obj_t * ui_btnRecentData;
+extern lv_obj_t * ui_LabelRecentData;
 extern void ui_event_btnGauges(lv_event_t * e);
 extern lv_obj_t * ui_btnGauges;
 extern lv_obj_t * ui_Label1;
@@ -32,6 +35,7 @@ extern lv_obj_t * ui_lblErrorStartUp;
 extern lv_obj_t * uic_MainMenu;
 extern lv_obj_t * uic_btnSettings;
 extern lv_obj_t * uic_btnData;
+extern lv_obj_t * uic_btnRecentData;
 extern lv_obj_t * uic_btnGauges;
 extern lv_obj_t * uic_lblErrorStartUp;
 

@@ -41,5 +41,6 @@ void ui_destroy(void)
     ui_MainMenu_screen_destroy();
     ui_Gauges_screen_destroy();
     ui_Data_screen_destroy();
+    ui_RecentData_screen_destroy();
     ui_Settings_screen_destroy();
 }

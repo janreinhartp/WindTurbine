@@ -1,6 +1,6 @@
 # Plan: Wind Turbine Simulator — ESP32-P4
 
-Port the WaterTurbine reference project to a Wind Turbine Simulator on the CrowPanel 9" ESP32-P4 HMI. Reads voltage/ampere via INA219, RPM via hall-effect sensor (GPIO4), calculates power (V×A) and **wind flow rate from RPM × calibration factor** (no separate flow sensor). Displays live data on LVGL gauges/charts, logs CSV to built-in SD card with DS3231 RTC timestamps. All calibration persisted in NVS. Clean RTOS architecture, `ESP_LOG`-based logging, no delays.
+Port the WaterTurbine reference project to a Wind Turbine Simulator on the CrowPanel ESP32-P4 HMI. Reads voltage/ampere via INA219, Fan Motor RPM via GPIO2, Generator RPM via GPIO3, calculates power (V×A), and derives two wind speeds from Fan Motor RPM with separate before/after generator calibration factors. Displays live data on LVGL gauges/charts, logs CSV to built-in SD card with DS3231 RTC timestamps. All calibration persisted in NVS. Clean RTOS architecture, `ESP_LOG`-based logging, no delays.
 
 ---
 
@@ -10,15 +10,15 @@ Port the WaterTurbine reference project to a Wind Turbine Simulator on the CrowP
 2. **Port `bsp_ina219`** — Create `peripheral/bsp_ina219/` from WaterTurbine. INA219 @ 0x40, 32V bus, ±320mV shunt, 0.1Ω. Functions: `ina219_init()`, `ina219_read_bus_voltage()`, `ina219_read_current()`
 3. **Port `bsp_ds3231`** — Create `peripheral/bsp_ds3231/`. DS3231 @ 0x68. Struct `ds3231_time_t`. Functions: `ds3231_init()`, `ds3231_get_time()`, `ds3231_set_time()` *(parallel with 2)*
 4. **Port `bsp_sd`** — Create `peripheral/bsp_sd/`. SD card 1-wire SDIO (CMD=GPIO44, CLK=GPIO43, D0=GPIO39). Mount at `/sdcard` *(parallel with 2-3)*
-5. **Port `bsp_pcnt`** — Create `peripheral/bsp_pcnt/`. Single channel on GPIO4 for RPM via hardware pulse counter *(parallel with 2-4)*
+5. **Port `bsp_pcnt`** — Create/extend `peripheral/bsp_pcnt/`. Dual PCNT channels: GPIO2 for Fan Motor RPM, GPIO3 for Generator RPM *(parallel with 2-4)*
 
 ## Phase 2: Application Logic Modules
 
 6. **`sensor.c/h`** — INA219 wrapper with 2-point linear calibration (`sensor_cal_t`). NVS persistence for calibration. API: `sensor_init()`, `sensor_read_voltage()`, `sensor_read_ampere()`, set/save/load calibration *(depends on 2)*
-7. **`pulse_controller.c/h`** — RPM from PCNT: `RPM = (count / period / ppr) × 60`. Wind flow: `flow = RPM × wind_flow_factor`. Both factor and PPR are NVS-persisted *(depends on 5)*
+7. **`pulse_controller.c/h`** — RPM from PCNT: `RPM = (count / period / ppr) × 60`. Wind speed before/after generator: `wind = fan_rpm × factor`. Fan PPR, generator PPR, and both wind factors are NVS-persisted *(depends on 5)*
 8. **`gauges_controller.c/h`** — RTOS task (prio 2, 8KB stack, 1s period). Reads all sensors, updates 5 gauge arcs + value labels + chart (4 series) + RTC time, all inside `lvgl_port_lock/unlock` *(depends on 6-7)*
-9. **`data_logger.c/h`** — RTOS task (prio 5, 8KB stack, core 1, 1s). CSV logging to `/sdcard/YYYY-MM-DD-log.csv`. Header: `Timestamp,Voltage,Ampere,Power,RPM,WindFlow`. Auto-rotates at midnight. Skips invalid readings *(depends on 6-7)*
-10. **`settings_controller.c/h`** — 10-page calibration UI (4 voltage + 4 ampere + wind flow factor + RPM PPR). Numeric keyboard, live raw readings, BACK/NEXT/SAVE, immediate NVS persist *(depends on 6-7)*
+9. **`data_logger.c/h`** — RTOS task (prio 5, 8KB stack, core 1, 1s). CSV logging to `/sdcard/YYYY-MM-DD-log.csv`. Header: `Timestamp,Voltage(V),Current(A),Power(W),FanRPM,GeneratorRPM,WindSpeed_Before(m/s),WindSpeed_After(m/s)`. Auto-rotates at midnight. Skips invalid readings *(depends on 6-7)*
+10. **`settings_controller.c/h`** — 12-page calibration UI (4 voltage + 4 ampere + wind before factor + wind after factor + fan PPR + generator PPR). Numeric keyboard, live raw readings, BACK/NEXT/SAVE, immediate NVS persist *(depends on 6-7)*
 
 ## Phase 3: Integration
 
@@ -28,8 +28,8 @@ Port the WaterTurbine reference project to a Wind Turbine Simulator on the CrowP
 
 ## Phase 4: UI Label Updates *(parallel with Phase 2-3)*
 
-14. **Update `main/ui/ui_Gauges.c`** — Rename "WaterFlow" → "WindFlow"
-15. **Update `main/ui/ui_Data.c`** — Rename "Flow Rate" → "Wind Flow"
+14. **Update `gauges_controller.c` runtime labels** — Retitle existing generated widgets without hand-editing SquareLine coordinates: RPM → Generator RPM, WaterFlow → Wind Before
+15. **Update data card runtime labels** — Show Fan/Generator RPM and Wind Before/After values
 
 ---
 
@@ -78,11 +78,11 @@ Port the WaterTurbine reference project to a Wind Turbine Simulator on the CrowP
 
 ## Decisions
 
-- Wind Flow Rate **derived from RPM** (`flow = RPM × factor`), not a separate sensor
-- Only **GPIO4** for RPM hall-effect sensor (no GPIO5)
-- Data precision: V/A/Flow = 3 decimal places, Power = 0dp, RPM = 1dp
-- UI modified in code directly (no SquareLine regeneration)
-- 10 calibration pages: 4 voltage + 4 ampere + flow factor + RPM PPR
+- Wind speed **derived from Fan Motor RPM** (`wind = fan_rpm × factor`), not a separate sensor
+- GPIO2 is Fan Motor RPM; GPIO3 is Generator RPM
+- Data precision: V/A/Power = 3 decimal places, RPM = 1dp, wind speed = 2dp
+- Generated UI coordinates are not hand-edited; runtime labels/values are managed in controllers unless SquareLine is regenerated
+- 12 calibration pages: 4 voltage + 4 ampere + wind before/after factors + fan/gen PPR
 - All logging via `ESP_LOG*` with per-module tags
 
 ## Verification

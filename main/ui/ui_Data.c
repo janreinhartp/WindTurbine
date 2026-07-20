@@ -9,6 +9,7 @@ lv_obj_t * uic_btnDataBack;
 lv_obj_t * uic_lblRpmValue;
 lv_obj_t * uic_lblRpm;
 lv_obj_t * uic_RPM;
+lv_obj_t * uic_btnDataRecent;
 lv_obj_t * uic_lblPowerValue;
 lv_obj_t * uic_lblPower;
 lv_obj_t * uic_Power;
@@ -42,6 +43,8 @@ lv_obj_t * ui_lblPowerValue = NULL;
 lv_obj_t * ui_RPM = NULL;
 lv_obj_t * ui_lblRpm = NULL;
 lv_obj_t * ui_lblRpmValue = NULL;
+lv_obj_t * ui_btnDataRecent = NULL;
+lv_obj_t * ui_LabelDataRecent = NULL;
 lv_obj_t * ui_btnDataBack = NULL;
 lv_obj_t * ui_Label8 = NULL;
 // event funtions
@@ -51,6 +54,15 @@ void ui_event_btnDataBack(lv_event_t * e)
 
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_MainMenu, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, &ui_MainMenu_screen_init);
+    }
+}
+
+void ui_event_btnDataRecent(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        _ui_screen_change(&ui_RecentData, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, &ui_RecentData_screen_init);
     }
 }
 
@@ -284,11 +296,40 @@ void ui_Data_screen_init(void)
     lv_label_set_text(ui_lblRpmValue, "00:00:00");
     lv_obj_set_style_text_font(ui_lblRpmValue, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    ui_btnDataRecent = lv_button_create(ui_Data);
+    lv_obj_set_width(ui_btnDataRecent, 250);
+    lv_obj_set_height(ui_btnDataRecent, 70);
+    lv_obj_set_x(ui_btnDataRecent, 354);
+    lv_obj_set_y(ui_btnDataRecent, 120);
+    lv_obj_set_align(ui_btnDataRecent, LV_ALIGN_CENTER);
+    lv_obj_add_flag(ui_btnDataRecent, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_remove_flag(ui_btnDataRecent, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(ui_btnDataRecent, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_btnDataRecent, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_btnDataRecent, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(ui_btnDataRecent, lv_color_hex(0x27AE60), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_opa(ui_btnDataRecent, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(ui_btnDataRecent, 3, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_side(ui_btnDataRecent, LV_BORDER_SIDE_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_btnDataRecent, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(ui_btnDataRecent, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_btnDataRecent, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(ui_btnDataRecent, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_btnDataRecent, &lv_font_montserrat_34, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_btnDataRecent, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(ui_btnDataRecent, 255, LV_PART_MAIN | LV_STATE_PRESSED);
+
+    ui_LabelDataRecent = lv_label_create(ui_btnDataRecent);
+    lv_obj_set_width(ui_LabelDataRecent, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_LabelDataRecent, LV_SIZE_CONTENT);
+    lv_obj_set_align(ui_LabelDataRecent, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_LabelDataRecent, "RECENT");
+
     ui_btnDataBack = lv_button_create(ui_Data);
     lv_obj_set_width(ui_btnDataBack, 250);
-    lv_obj_set_height(ui_btnDataBack, 100);
+    lv_obj_set_height(ui_btnDataBack, 70);
     lv_obj_set_x(ui_btnDataBack, 354);
-    lv_obj_set_y(ui_btnDataBack, 211);
+    lv_obj_set_y(ui_btnDataBack, 220);
     lv_obj_set_align(ui_btnDataBack, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnDataBack, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_remove_flag(ui_btnDataBack, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
@@ -303,7 +344,7 @@ void ui_Data_screen_init(void)
     lv_obj_set_style_text_color(ui_btnDataBack, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_btnDataBack, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_btnDataBack, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_btnDataBack, &lv_font_montserrat_46, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_btnDataBack, &lv_font_montserrat_34, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(ui_btnDataBack, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(ui_btnDataBack, 255, LV_PART_MAIN | LV_STATE_PRESSED);
 
@@ -313,6 +354,7 @@ void ui_Data_screen_init(void)
     lv_obj_set_align(ui_Label8, LV_ALIGN_CENTER);
     lv_label_set_text(ui_Label8, "BACK");
 
+    lv_obj_add_event_cb(ui_btnDataRecent, ui_event_btnDataRecent, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnDataBack, ui_event_btnDataBack, LV_EVENT_ALL, NULL);
     uic_Data = ui_Data;
     uic_FlowRate = ui_FlowRate;
@@ -330,6 +372,7 @@ void ui_Data_screen_init(void)
     uic_RPM = ui_RPM;
     uic_lblRpm = ui_lblRpm;
     uic_lblRpmValue = ui_lblRpmValue;
+    uic_btnDataRecent = ui_btnDataRecent;
     uic_btnDataBack = ui_btnDataBack;
 
 }
@@ -372,6 +415,9 @@ void ui_Data_screen_destroy(void)
     ui_lblRpm = NULL;
     uic_lblRpmValue = NULL;
     ui_lblRpmValue = NULL;
+    uic_btnDataRecent = NULL;
+    ui_btnDataRecent = NULL;
+    ui_LabelDataRecent = NULL;
     uic_btnDataBack = NULL;
     ui_btnDataBack = NULL;
     ui_Label8 = NULL;

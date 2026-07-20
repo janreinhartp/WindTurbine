@@ -1,15 +1,17 @@
-# Water Turbine Simulator
+# Wind Turbine Simulator
 
-Real-time water turbine monitoring system built on the **Elecrow CrowPanel 7.0" HMI** (ESP32-P4) with a dark-themed LVGL touch UI, live sensor gauges, data charting, SD card logging, and 2-point sensor calibration.
+Real-time wind turbine monitoring system built on the **Elecrow CrowPanel 7.0" HMI** (ESP32-P4) with a dark-themed LVGL touch UI, live sensor gauges, data charting, SD card logging, and 2-point sensor calibration.
 
 ## Features
 
-- **Live Gauges** — Voltage, current, power, RPM, and flow rate displayed as animated arc gauges
-- **Data Charts** — Real-time line chart with 4 series (voltage, current, RPM, flow)
-- **SD Card Logging** — Daily CSV log files (`YYYY-MM-DD-log.csv`) with automatic date rotation
+- **Live Gauges** — Voltage, current, power, Fan RPM, Generator RPM, and wind speed displayed as animated arc gauges
+- **Dual RPM Channels** — Fan Motor RPM (GPIO 2) and Generator RPM (GPIO 3) measured independently via PCNT
+- **Wind Speed Calculation** — Upstream and downstream wind speed derived from Fan Motor RPM with separate calibration factors
+- **Data Charts** — Real-time line chart with 4 series (voltage, current, Fan RPM, Generator RPM)
+- **SD Card Logging** — Daily CSV log files (`YYYY-MM-DD-log.csv`) with automatic date rotation and DS3231 timestamps
 - **RTC Timekeeping** — DS3231 battery-backed RTC with automatic compile-time fallback
-- **Sensor Calibration** — 2-point linear calibration for voltage and current, stored in NVS flash
-- **Settings UI** — Live raw readings, calibration editor, and RPM pulse-per-revolution config
+- **Sensor Calibration** — 2-point linear calibration for voltage and current; separate wind speed calibration factors for before/after generator; stored in NVS flash
+- **Settings UI** — Live raw readings, calibration editor, and RPM pulse-per-revolution config for both channels
 
 ## Hardware
 
@@ -19,7 +21,8 @@ Real-time water turbine monitoring system built on the **Elecrow CrowPanel 7.0" 
 | **Display** | 7.0" 1024×600 MIPI-DSI (EK79007), GT911 capacitive touch |
 | **Power Sensor** | INA219 (I2C 0x40) — 32V / 3.2A, 0.1Ω shunt |
 | **RTC** | DS3231 (I2C 0x68) |
-| **RPM Sensor** | Hall-effect on GPIO 4 (PCNT rising-edge counter) |
+| **Fan Motor RPM** | Hall-effect on **GPIO 2** (PCNT unit 0, rising-edge) |
+| **Generator RPM** | Hall-effect on **GPIO 3** (PCNT unit 1, rising-edge) |
 | **SD Card** | 1-wire SDIO (CMD=44, CLK=43, D0=39) |
 | **I2C Bus** | SDA=45, SCL=46, 400 kHz |
 | **Backlight** | GPIO 31 (LEDC PWM, 30 kHz) |
@@ -83,11 +86,11 @@ Managed automatically by the IDF Component Manager (`idf_component.yml`):
 Logs are written to `/sdcard/YYYY-MM-DD-log.csv` with the following columns:
 
 ```
-Timestamp,Voltage(V),Current(A),Power(W),RPM,Flow(L/min)
-14:30:05,12.45,1.23,15.31,850.0,3.40
+Timestamp,Voltage(V),Current(A),Power(W),FanRPM,GeneratorRPM,WindSpeed_Before(m/s),WindSpeed_After(m/s)
+2026-07-19 14:30:05,23.456,2.123,49.861,850.0,430.0,5.20,4.85
 ```
 
-A new file is created each day automatically.
+A new file is created each day automatically. Timestamps are provided by the DS3231 RTC.
 
 ## License
 

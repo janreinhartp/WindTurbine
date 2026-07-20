@@ -14,6 +14,7 @@
 
 /* Function declarations */
 esp_err_t gauges_controller_start(void);
+void gauges_controller_refresh_recent_table(void);
 
 /*———————————————————————————————————————Variable declaration end——————————————-—————————————————————————*/
 #endif

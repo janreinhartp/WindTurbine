@@ -33,6 +33,9 @@ extern lv_obj_t * ui_lblPowerValue;
 extern lv_obj_t * ui_RPM;
 extern lv_obj_t * ui_lblRpm;
 extern lv_obj_t * ui_lblRpmValue;
+extern void ui_event_btnDataRecent(lv_event_t * e);
+extern lv_obj_t * ui_btnDataRecent;
+extern lv_obj_t * ui_LabelDataRecent;
 extern void ui_event_btnDataBack(lv_event_t * e);
 extern lv_obj_t * ui_btnDataBack;
 extern lv_obj_t * ui_Label8;
@@ -53,6 +56,7 @@ extern lv_obj_t * uic_lblPowerValue;
 extern lv_obj_t * uic_RPM;
 extern lv_obj_t * uic_lblRpm;
 extern lv_obj_t * uic_lblRpmValue;
+extern lv_obj_t * uic_btnDataRecent;
 extern lv_obj_t * uic_btnDataBack;
 
 #ifdef __cplusplus

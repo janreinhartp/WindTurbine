@@ -6,6 +6,13 @@
 #ifndef UI_SETTINGS_H
 #define UI_SETTINGS_H
 
+#include "lvgl.h"
+
+#ifndef LVGL_H
+typedef struct _lv_obj_t lv_obj_t;
+typedef struct _lv_event_t lv_event_t;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -15,12 +22,35 @@ extern void ui_Settings_screen_init(void);
 extern void ui_Settings_screen_destroy(void);
 extern lv_obj_t * ui_Settings;
 extern lv_obj_t * ui_Label9;
+extern lv_obj_t * ui_lblSettingsVoltage;
+extern lv_obj_t * ui_lblSettingsAmpere;
+extern lv_obj_t * ui_lblSettingsFanRpm;
 extern lv_obj_t * ui_SettingsContainer;
 extern lv_obj_t * ui_lblCurrentSettings;
 extern lv_obj_t * ui_txtbSettingsCurrentValue;
+extern lv_obj_t * ui_txtVoltageRawLow;
+extern lv_obj_t * ui_txtVoltageActualLow;
+extern lv_obj_t * ui_txtVoltageRawHigh;
+extern lv_obj_t * ui_txtVoltageActualHigh;
+extern lv_obj_t * ui_txtAmpereRawLow;
+extern lv_obj_t * ui_txtAmpereActualLow;
+extern lv_obj_t * ui_txtAmpereRawHigh;
+extern lv_obj_t * ui_txtAmpereActualHigh;
+extern lv_obj_t * ui_txtWindBeforeRpmLow;
+extern lv_obj_t * ui_txtWindBeforeActualLow;
+extern lv_obj_t * ui_txtWindBeforeRpmHigh;
+extern lv_obj_t * ui_txtWindBeforeActualHigh;
+extern lv_obj_t * ui_txtWindAfterRpmLow;
+extern lv_obj_t * ui_txtWindAfterActualLow;
+extern lv_obj_t * ui_txtWindAfterRpmHigh;
+extern lv_obj_t * ui_txtWindAfterActualHigh;
 extern lv_obj_t * ui_Keyboard2;
 extern lv_obj_t * ui_btnSettingsNext;
 extern lv_obj_t * ui_Label10;
+extern lv_obj_t * ui_btnCopyVoltageRaw;
+extern lv_obj_t * ui_btnCopyAmpereRaw;
+extern lv_obj_t * ui_btnCopyWindBeforeRpm;
+extern lv_obj_t * ui_btnCopyWindAfterRpm;
 extern void ui_event_btnSettingsSave(lv_event_t * e);
 extern lv_obj_t * ui_btnSettingsSave;
 extern lv_obj_t * ui_Label7;
@@ -28,9 +58,28 @@ extern lv_obj_t * ui_btnSettingsBack;
 extern lv_obj_t * ui_Label11;
 // CUSTOM VARIABLES
 extern lv_obj_t * uic_Settings;
+extern lv_obj_t * uic_lblSettingsVoltage;
+extern lv_obj_t * uic_lblSettingsAmpere;
+extern lv_obj_t * uic_lblSettingsFanRpm;
 extern lv_obj_t * uic_SettingsContainer;
 extern lv_obj_t * uic_lblCurrentSettings;
 extern lv_obj_t * uic_txtbSettingsCurrentValue;
+extern lv_obj_t * uic_txtVoltageRawLow;
+extern lv_obj_t * uic_txtVoltageActualLow;
+extern lv_obj_t * uic_txtVoltageRawHigh;
+extern lv_obj_t * uic_txtVoltageActualHigh;
+extern lv_obj_t * uic_txtAmpereRawLow;
+extern lv_obj_t * uic_txtAmpereActualLow;
+extern lv_obj_t * uic_txtAmpereRawHigh;
+extern lv_obj_t * uic_txtAmpereActualHigh;
+extern lv_obj_t * uic_txtWindBeforeRpmLow;
+extern lv_obj_t * uic_txtWindBeforeActualLow;
+extern lv_obj_t * uic_txtWindBeforeRpmHigh;
+extern lv_obj_t * uic_txtWindBeforeActualHigh;
+extern lv_obj_t * uic_txtWindAfterRpmLow;
+extern lv_obj_t * uic_txtWindAfterActualLow;
+extern lv_obj_t * uic_txtWindAfterRpmHigh;
+extern lv_obj_t * uic_txtWindAfterActualHigh;
 extern lv_obj_t * uic_btnSettingsNext;
 extern lv_obj_t * uic_btnSettingsSave;
 extern lv_obj_t * uic_btnSettingsBack;

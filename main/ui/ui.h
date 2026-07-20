@@ -21,6 +21,7 @@ extern "C" {
 #include "ui_MainMenu.h"
 #include "ui_Gauges.h"
 #include "ui_Data.h"
+#include "ui_RecentData.h"
 #include "ui_Settings.h"
 
 ///////////////////// VARIABLES ////////////////////

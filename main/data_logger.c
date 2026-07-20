@@ -18,18 +18,13 @@
 #define LOGGER_PERIOD_MS      1000
 #define LOGGER_CORE           1
 
-#define LOG_CSV_HEADER  "Timestamp,Voltage,Ampere,Power,RPM,WindFlow\n"
+#define LOG_CSV_HEADER  "Timestamp,Voltage(V),Current(A),Power(W),FanRPM,GeneratorRPM,WindSpeed_Before(m/s),WindSpeed_After(m/s)\n"
+#define FAN_RPM_RECORD_MIN  20.0f
 
 static char s_current_path[64] = {0};
 static uint8_t s_current_date  = 0;
 static uint8_t s_current_month = 0;
 static uint16_t s_current_year = 0;
-
-/* Month abbreviations */
-static const char *s_months[] = {
-    "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-};
 
 /*————————————————————————————————————————Variable declaration end———————————————————————————————————————*/
 
@@ -123,13 +118,17 @@ static void data_logger_task(void *pvParameters)
             continue;
         }
 
-        float power     = voltage * ampere;
-        float rpm       = pulse_controller_read_rpm();
-        float wind_flow = pulse_controller_read_wind_flow();
+        float power       = voltage * ampere;
+        /* Gauges task is the single owner that samples+clears PCNT; logger reads cached values. */
+        float fan_rpm     = pulse_controller_get_last_fan_rpm();
+        float gen_rpm     = pulse_controller_get_last_gen_rpm();
+        float wind_before = pulse_controller_read_wind_before();
+        float wind_after  = pulse_controller_read_wind_after();
 
-        /* Format timestamp */
-        const char *month_str = (rtc_time.month >= 1 && rtc_time.month <= 12)
-                                ? s_months[rtc_time.month] : "???";
+        if (fan_rpm <= FAN_RPM_RECORD_MIN) {
+            DATA_LOG_DEBUG("Fan RPM %.1f is at or below %.1f RPM, skipping log", fan_rpm, FAN_RPM_RECORD_MIN);
+            continue;
+        }
 
         /* Append to CSV file */
         FILE *f = fopen(s_current_path, "a");
@@ -138,17 +137,18 @@ static void data_logger_task(void *pvParameters)
             continue;
         }
 
-        fprintf(f, "%02d-%s-%04d %02d:%02d:%02d,%.3f,%.3f,%.0f,%.1f,%.3f\n",
-                rtc_time.date, month_str, rtc_time.year,
+        fprintf(f, "%04d-%02d-%02d %02d:%02d:%02d,%.3f,%.3f,%.3f,%.1f,%.1f,%.2f,%.2f\n",
+            rtc_time.year, rtc_time.month, rtc_time.date,
                 rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
-                voltage, ampere, power, rpm, wind_flow);
+            voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after);
+        fflush(f);
         fclose(f);
 
         /* Also log to serial console */
-        DATA_LOG_INFO("%02d-%s-%04d %02d:%02d:%02d | V=%.3f A=%.3f P=%.0f RPM=%.1f Flow=%.3f",
-                      rtc_time.date, month_str, rtc_time.year,
+        DATA_LOG_INFO("%04d-%02d-%02d %02d:%02d:%02d | V=%.3f A=%.3f P=%.3f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",
+                  rtc_time.year, rtc_time.month, rtc_time.date,
                       rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
-                      voltage, ampere, power, rpm, wind_flow);
+                  voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after);
     }
 }
 
