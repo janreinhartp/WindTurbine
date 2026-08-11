@@ -294,7 +294,8 @@ void ui_Settings_screen_init(void)
     lv_obj_set_x(ui_Keyboard2, 40);
     lv_obj_set_y(ui_Keyboard2, 490);
     lv_obj_set_align(ui_Keyboard2, LV_ALIGN_TOP_LEFT);
-    lv_keyboard_set_textarea(ui_Keyboard2, ui_txtVoltageRawLow);
+    /* Don't link textarea at creation — keyboard is immediately hidden by the controller;
+     * linking here triggers scroll_to_view on the focused textarea before it is hidden. */
 
     ui_btnSettingsSave = lv_button_create(ui_Settings);
     lv_obj_set_width(ui_btnSettingsSave, 170);

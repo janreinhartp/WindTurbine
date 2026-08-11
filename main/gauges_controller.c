@@ -24,8 +24,8 @@
 /* Gauge ranges for percentage mapping */
 #define VOLTAGE_MIN     0.0f
 #define VOLTAGE_MAX     30.0f
-#define AMPERE_MIN      0.0f
-#define AMPERE_MAX      20.0f
+#define AMPERE_MIN_MA   0.0f
+#define AMPERE_MAX_MA   3200.0f
 #define RPM_MIN         0.0f
 #define FAN_RPM_MAX     1500.0f
 #define GEN_RPM_MAX     1200.0f
@@ -36,6 +36,11 @@
 
 /* Chart configuration */
 #define CHART_POINTS    20
+#define CHART_LOW_RANGE_MAX           20   /* covers V (0-10), Wind (0-10), mA (0-20) */
+#define CHART_POWER_MAX_MW           30
+#define CHART_WIND_MAX_MS            10
+#define CHART_FAN_RPM_MAX          1800
+#define CHART_GEN_RPM_MAX          1500
 
 /* Recent data table configuration */
 #define RECENT_SAMPLE_COUNT 50
@@ -54,10 +59,17 @@ typedef struct {
     float wind_after;
 } recent_sample_t;
 
-static lv_chart_series_t *s_chart_voltage  = NULL;
-static lv_chart_series_t *s_chart_ampere   = NULL;
-static lv_chart_series_t *s_chart_fan_rpm  = NULL;
-static lv_chart_series_t *s_chart_gen_rpm  = NULL;
+static lv_obj_t *s_chart_electrical = NULL;
+static lv_obj_t *s_chart_motion = NULL;
+static lv_obj_t *s_chart_motion_yaxis_left = NULL;
+static lv_obj_t *s_chart_motion_yaxis_right = NULL;
+static lv_chart_series_t *s_chart_voltage     = NULL;
+static lv_chart_series_t *s_chart_ampere_ma   = NULL;
+static lv_chart_series_t *s_chart_power_mw    = NULL;
+static lv_chart_series_t *s_chart_wind_before = NULL;
+static lv_chart_series_t *s_chart_wind_after  = NULL;
+static lv_chart_series_t *s_chart_fan_rpm     = NULL;
+static lv_chart_series_t *s_chart_gen_rpm     = NULL;
 static bool s_chart_initialized = false;
 static recent_sample_t s_recent_samples[RECENT_SAMPLE_COUNT] = {0};
 static uint32_t s_recent_next = 0;
@@ -176,7 +188,8 @@ static bool parse_recent_csv_line(char *line, recent_sample_t *sample)
         .year = (uint16_t)year,
     };
     sample->voltage = values[0];
-    sample->ampere = values[1];
+    /* Backward compatible parsing: old CSVs store amps, new CSVs store milliamps. */
+    sample->ampere = (values[1] > 10.0f) ? (values[1] / 1000.0f) : values[1];
     sample->power = values[2];
     sample->fan_rpm = values[3];
     sample->gen_rpm = values[4];
@@ -247,6 +260,14 @@ static void update_recent_table(void)
 
     lv_table_set_row_count(ui_tblRecentData, RECENT_TABLE_ROWS);
     lv_table_set_column_count(ui_tblRecentData, RECENT_TABLE_COLS);
+    lv_table_set_cell_value(ui_tblRecentData, 0, 0, "Time");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 1, "V");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 2, "mA");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 3, "mW");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 4, "Fan RPM");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 5, "Gen RPM");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 6, "Wind In");
+    lv_table_set_cell_value(ui_tblRecentData, 0, 7, "Wind Out");
 
     for (uint32_t row = 0; row < RECENT_SAMPLE_COUNT; row++) {
         uint32_t table_row = row + 1;
@@ -265,7 +286,7 @@ static void update_recent_table(void)
         lv_table_set_cell_value(ui_tblRecentData, table_row, 0, timestamp);
         snprintf(cell_value, sizeof(cell_value), "%.2f", sample->voltage);
         lv_table_set_cell_value(ui_tblRecentData, table_row, 1, cell_value);
-        snprintf(cell_value, sizeof(cell_value), "%.2f", sample->ampere);
+        snprintf(cell_value, sizeof(cell_value), "%.1f", sample->ampere * 1000.0f);
         lv_table_set_cell_value(ui_tblRecentData, table_row, 2, cell_value);
         snprintf(cell_value, sizeof(cell_value), "%.0f", sample->power);
         lv_table_set_cell_value(ui_tblRecentData, table_row, 3, cell_value);
@@ -282,7 +303,10 @@ static void update_recent_table(void)
 
 void gauges_controller_refresh_recent_table(void)
 {
-    update_recent_table();
+    if (lvgl_port_lock(100)) {
+        update_recent_table();
+        lvgl_port_unlock();
+    }
 }
 
 /**
@@ -314,41 +338,126 @@ static void init_data_chart(void)
 {
     if (ui_Chart1 == NULL || s_chart_initialized) return;
 
-    /* Change chart to line type */
-    lv_chart_set_type(ui_Chart1, LV_CHART_TYPE_LINE);
-    lv_chart_set_point_count(ui_Chart1, CHART_POINTS);
-    lv_chart_set_update_mode(ui_Chart1, LV_CHART_UPDATE_MODE_SHIFT);
+    s_chart_electrical = ui_Chart1;
 
-    /* Dark chart styling */
-    lv_obj_set_style_bg_color(ui_Chart1, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_Chart1, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_color(ui_Chart1, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_line_color(ui_Chart1, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+    /* Top chart: low-range data (Voltage + Current + Wind) */
+    lv_obj_set_width(s_chart_electrical, 650);
+    lv_obj_set_height(s_chart_electrical, 250);
+    lv_obj_set_x(s_chart_electrical, -142);
+    lv_obj_set_y(s_chart_electrical, -136);
+    lv_obj_set_align(s_chart_electrical, LV_ALIGN_CENTER);
+    lv_obj_remove_flag(s_chart_electrical, LV_OBJ_FLAG_SCROLLABLE);
+    lv_chart_set_type(s_chart_electrical, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(s_chart_electrical, CHART_POINTS);
+    lv_chart_set_update_mode(s_chart_electrical, LV_CHART_UPDATE_MODE_SHIFT);
+    lv_chart_set_range(s_chart_electrical, LV_CHART_AXIS_PRIMARY_Y, 0, CHART_LOW_RANGE_MAX);
+    lv_chart_set_range(s_chart_electrical, LV_CHART_AXIS_SECONDARY_Y, 0, CHART_POWER_MAX_MW);
 
-    /* Axis label colors */
+    lv_obj_set_style_bg_color(s_chart_electrical, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(s_chart_electrical, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(s_chart_electrical, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_line_color(s_chart_electrical, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+
     if (ui_Chart1_Xaxis) lv_obj_set_style_text_color(ui_Chart1_Xaxis, lv_color_hex(0x808080), LV_PART_MAIN | LV_STATE_DEFAULT);
-    if (ui_Chart1_Yaxis1) lv_obj_set_style_text_color(ui_Chart1_Yaxis1, lv_color_hex(0x808080), LV_PART_MAIN | LV_STATE_DEFAULT);
-    if (ui_Chart1_Yaxis2) lv_obj_set_style_text_color(ui_Chart1_Yaxis2, lv_color_hex(0x808080), LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    /* Set Y-axis ranges */
-    lv_chart_set_range(ui_Chart1, LV_CHART_AXIS_PRIMARY_Y, 0, 300);    /* Voltage / Ampere x10 */
-    lv_chart_set_range(ui_Chart1, LV_CHART_AXIS_SECONDARY_Y, 0, 1500); /* Fan / generator RPM */
-
-    /* Remove the default SquareLine-generated series */
-    lv_chart_series_t *ser;
-    while ((ser = lv_chart_get_series_next(ui_Chart1, NULL)) != NULL) {
-        lv_chart_remove_series(ui_Chart1, ser);
+    if (ui_Chart1_Yaxis1) {
+        lv_obj_set_style_text_color(ui_Chart1_Yaxis1, lv_color_hex(0x808080), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_scale_set_range(ui_Chart1_Yaxis1, 0, CHART_LOW_RANGE_MAX);
+    }
+    if (ui_Chart1_Yaxis2) {
+        lv_obj_set_style_text_color(ui_Chart1_Yaxis2, lv_color_hex(0x9B59B6), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_scale_set_range(ui_Chart1_Yaxis2, 0, CHART_POWER_MAX_MW);
     }
 
-    /* Add our series */
-    s_chart_voltage = lv_chart_add_series(ui_Chart1, lv_color_hex(0xF60707),
-                                           LV_CHART_AXIS_PRIMARY_Y);
-    s_chart_ampere  = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0D06E9),
-                                           LV_CHART_AXIS_PRIMARY_Y);
-    s_chart_fan_rpm = lv_chart_add_series(ui_Chart1, lv_color_hex(0xF3E913),
+    lv_chart_series_t *ser;
+    while ((ser = lv_chart_get_series_next(s_chart_electrical, NULL)) != NULL) {
+        lv_chart_remove_series(s_chart_electrical, ser);
+    }
+
+    s_chart_voltage = lv_chart_add_series(s_chart_electrical, lv_color_hex(0xF60707),
+                                          LV_CHART_AXIS_PRIMARY_Y);
+    s_chart_ampere_ma = lv_chart_add_series(s_chart_electrical, lv_color_hex(0x0D06E9),
+                                            LV_CHART_AXIS_PRIMARY_Y);
+    s_chart_wind_before = lv_chart_add_series(s_chart_electrical, lv_color_hex(0xF3E913),
+                                              LV_CHART_AXIS_PRIMARY_Y);
+    s_chart_wind_after = lv_chart_add_series(s_chart_electrical, lv_color_hex(0x2ECC71),
+                                             LV_CHART_AXIS_PRIMARY_Y);
+    s_chart_power_mw = lv_chart_add_series(s_chart_electrical, lv_color_hex(0x9B59B6),
                                            LV_CHART_AXIS_SECONDARY_Y);
-    s_chart_gen_rpm = lv_chart_add_series(ui_Chart1, lv_color_hex(0x808080),
-                                           LV_CHART_AXIS_SECONDARY_Y);
+
+    /* Bottom chart: RPM data (fan + generator) */
+    if (ui_Data) {
+        s_chart_motion = lv_chart_create(ui_Data);
+        lv_obj_set_width(s_chart_motion, 650);
+        lv_obj_set_height(s_chart_motion, 250);
+        lv_obj_set_x(s_chart_motion, -142);
+        lv_obj_set_y(s_chart_motion, 136);
+        lv_obj_set_align(s_chart_motion, LV_ALIGN_CENTER);
+        lv_obj_add_flag(s_chart_motion, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+        lv_obj_remove_flag(s_chart_motion, LV_OBJ_FLAG_SCROLLABLE);
+
+        lv_chart_set_type(s_chart_motion, LV_CHART_TYPE_LINE);
+        lv_chart_set_point_count(s_chart_motion, CHART_POINTS);
+        lv_chart_set_update_mode(s_chart_motion, LV_CHART_UPDATE_MODE_SHIFT);
+        lv_chart_set_range(s_chart_motion, LV_CHART_AXIS_PRIMARY_Y, 0, CHART_FAN_RPM_MAX);
+        lv_chart_set_range(s_chart_motion, LV_CHART_AXIS_SECONDARY_Y, 0, CHART_GEN_RPM_MAX);
+
+        lv_obj_set_style_bg_color(s_chart_motion, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_bg_opa(s_chart_motion, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_border_color(s_chart_motion, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_line_color(s_chart_motion, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+        s_chart_fan_rpm = lv_chart_add_series(s_chart_motion, lv_color_hex(0x4D7DD3),
+                                              LV_CHART_AXIS_PRIMARY_Y);
+        s_chart_gen_rpm = lv_chart_add_series(s_chart_motion, lv_color_hex(0x808080),
+                                              LV_CHART_AXIS_SECONDARY_Y);
+
+        /* Add numeric Y scales so RPM chart shows ticks/labels like the generated chart. */
+        s_chart_motion_yaxis_left = lv_scale_create(s_chart_motion);
+        lv_scale_set_mode(s_chart_motion_yaxis_left, LV_SCALE_MODE_VERTICAL_LEFT);
+        lv_obj_set_size(s_chart_motion_yaxis_left, 50, lv_pct(100));
+        lv_obj_set_align(s_chart_motion_yaxis_left, LV_ALIGN_LEFT_MID);
+        lv_obj_set_x(s_chart_motion_yaxis_left,
+                     -50 - lv_obj_get_style_pad_left(s_chart_motion, LV_PART_MAIN)
+                     - lv_obj_get_style_border_width(s_chart_motion, LV_PART_MAIN) + 2);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_left, 0, LV_PART_MAIN);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_left, 1, LV_PART_ITEMS);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_left, 1, LV_PART_INDICATOR);
+        lv_obj_set_style_length(s_chart_motion_yaxis_left, 5, LV_PART_ITEMS);
+        lv_obj_set_style_length(s_chart_motion_yaxis_left, 10, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(s_chart_motion_yaxis_left, lv_color_hex(0x4D7DD3), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_opa(s_chart_motion_yaxis_left, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_align(s_chart_motion_yaxis_left, LV_TEXT_ALIGN_AUTO, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(s_chart_motion_yaxis_left, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_scale_set_range(s_chart_motion_yaxis_left, 0, CHART_FAN_RPM_MAX);
+        lv_scale_set_total_tick_count(s_chart_motion_yaxis_left, 13);
+        lv_scale_set_major_tick_every(s_chart_motion_yaxis_left, 2);
+        lv_scale_set_label_show(s_chart_motion_yaxis_left, true);
+
+        s_chart_motion_yaxis_right = lv_scale_create(s_chart_motion);
+        lv_scale_set_mode(s_chart_motion_yaxis_right, LV_SCALE_MODE_VERTICAL_RIGHT);
+        lv_obj_set_size(s_chart_motion_yaxis_right, 25, lv_pct(100));
+        lv_obj_set_align(s_chart_motion_yaxis_right, LV_ALIGN_RIGHT_MID);
+        lv_obj_set_x(s_chart_motion_yaxis_right,
+                     25 + lv_obj_get_style_pad_right(s_chart_motion, LV_PART_MAIN)
+                     + lv_obj_get_style_border_width(s_chart_motion, LV_PART_MAIN) + 1);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_right, 0, LV_PART_MAIN);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_right, 1, LV_PART_ITEMS);
+        lv_obj_set_style_line_width(s_chart_motion_yaxis_right, 1, LV_PART_INDICATOR);
+        lv_obj_set_style_length(s_chart_motion_yaxis_right, 5, LV_PART_ITEMS);
+        lv_obj_set_style_length(s_chart_motion_yaxis_right, 10, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(s_chart_motion_yaxis_right, lv_color_hex(0x808080), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_opa(s_chart_motion_yaxis_right, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_align(s_chart_motion_yaxis_right, LV_TEXT_ALIGN_AUTO, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(s_chart_motion_yaxis_right, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_scale_set_range(s_chart_motion_yaxis_right, 0, CHART_GEN_RPM_MAX);
+        lv_scale_set_total_tick_count(s_chart_motion_yaxis_right, 11);
+        lv_scale_set_major_tick_every(s_chart_motion_yaxis_right, 2);
+        lv_scale_set_label_show(s_chart_motion_yaxis_right, true);
+
+        /* LVGL 9.1 workaround: overflow-visible flag needs an invisible outline to actually clip outside */
+        lv_obj_set_style_outline_pad(s_chart_motion, LV_MAX3(50, 50, 25), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_outline_width(s_chart_motion, -1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
 
     /* Style data cards on the Data screen */
     STYLE_DATA_CARD(ui_FlowRate, ui_lblFlowRate, ui_lblFlowRateValue, 0xF3E913);
@@ -357,8 +466,10 @@ static void init_data_chart(void)
     STYLE_DATA_CARD(ui_Power,    ui_lblPower,     ui_lblPowerValue,    0x9B59B6);
     STYLE_DATA_CARD(ui_RPM,      ui_lblRpm,       ui_lblRpmValue,      0x2ECC71);
 
-    if (ui_lblFlowRate) lv_label_set_text(ui_lblFlowRate, "Wind m/s");
+    if (ui_lblFlowRate) lv_label_set_text(ui_lblFlowRate, "Wind B/A (m/s)");
+    if (ui_lblAmpere) lv_label_set_text(ui_lblAmpere, "Current (mA)");
     if (ui_lblRpm) lv_label_set_text(ui_lblRpm, "RPM Fan/Gen");
+    if (ui_lblVoltage) lv_label_set_text(ui_lblVoltage, "Low Range Chart");
 
     /* Style BACK button dark theme on data screen */
     if (ui_btnDataBack) {
@@ -366,11 +477,14 @@ static void init_data_chart(void)
         lv_obj_set_style_bg_color(ui_btnDataBack, lv_color_hex(0x1A1A2E), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
 
-    /* Chart is ready – make it visible */
-    lv_obj_remove_flag(ui_Chart1, LV_OBJ_FLAG_HIDDEN);
+    /* Charts are ready – make them visible */
+    lv_obj_remove_flag(s_chart_electrical, LV_OBJ_FLAG_HIDDEN);
+    if (s_chart_motion) {
+        lv_obj_remove_flag(s_chart_motion, LV_OBJ_FLAG_HIDDEN);
+    }
 
     s_chart_initialized = true;
-    GAUGES_INFO("Chart initialized with %d point window", CHART_POINTS);
+    GAUGES_INFO("Charts initialized (low-range + rpm) with %d point window", CHART_POINTS);
 }
 
 /**
@@ -382,6 +496,7 @@ static void update_ui(float voltage, float ampere, float power,
                        const ds3231_time_t *time)
 {
     char buf[32];
+    float current_ma = ampere * 1000.0f;
 
     /* === Gauges Screen === */
     if (ui_gVoltage) {
@@ -393,11 +508,14 @@ static void update_ui(float voltage, float ampere, float power,
     }
 
     if (ui_gAmpere) {
-        lv_arc_set_value(ui_gAmpere, map_to_percent(ampere, AMPERE_MIN, AMPERE_MAX));
+        lv_arc_set_value(ui_gAmpere, map_to_percent(current_ma, AMPERE_MIN_MA, AMPERE_MAX_MA));
     }
     if (ui_gAmpereValue) {
-        snprintf(buf, sizeof(buf), "%.3f A", ampere);
+        snprintf(buf, sizeof(buf), "%.1f mA", current_ma);
         lv_label_set_text(ui_gAmpereValue, buf);
+    }
+    if (ui_titAmpere) {
+        lv_label_set_text(ui_titAmpere, "CURRENT mA");
     }
 
     if (ui_titRpm) {
@@ -426,8 +544,11 @@ static void update_ui(float voltage, float ampere, float power,
         lv_arc_set_value(ui_gPower, map_to_percent(power, POWER_MIN, POWER_MAX));
     }
     if (ui_gPowerValue) {
-        snprintf(buf, sizeof(buf), "%.0f W", power);
+        snprintf(buf, sizeof(buf), "%.0f mW", power);
         lv_label_set_text(ui_gPowerValue, buf);
+    }
+    if (ui_titPower) {
+        lv_label_set_text(ui_titPower, "POWER mW");
     }
 
     if (ui_titWaterFlow) {
@@ -458,11 +579,11 @@ static void update_ui(float voltage, float ampere, float power,
         lv_label_set_text(ui_lblVoltageValue, buf);
     }
     if (ui_lblAmpereValue) {
-        snprintf(buf, sizeof(buf), "%.3f A", ampere);
+        snprintf(buf, sizeof(buf), "%.1f mA", current_ma);
         lv_label_set_text(ui_lblAmpereValue, buf);
     }
     if (ui_lblPowerValue) {
-        snprintf(buf, sizeof(buf), "%.0f W", power);
+        snprintf(buf, sizeof(buf), "%.0f mW", power);
         lv_label_set_text(ui_lblPowerValue, buf);
     }
     if (ui_lblRpmValue) {
@@ -475,14 +596,23 @@ static void update_ui(float voltage, float ampere, float power,
     }
 
     /* Update chart */
-    if (s_chart_initialized && ui_Chart1) {
-        lv_chart_set_next_value(ui_Chart1, s_chart_voltage, (int32_t)(voltage * 10.0f));
-        lv_chart_set_next_value(ui_Chart1, s_chart_ampere,  (int32_t)(ampere * 10.0f));
-        lv_chart_set_next_value(ui_Chart1, s_chart_fan_rpm, (int32_t)(fan_rpm));
-        lv_chart_set_next_value(ui_Chart1, s_chart_gen_rpm, (int32_t)(gen_rpm));
+    if (s_chart_initialized && s_chart_electrical) {
+        lv_chart_set_next_value(s_chart_electrical, s_chart_voltage, (int32_t)(voltage));
+        lv_chart_set_next_value(s_chart_electrical, s_chart_ampere_ma, (int32_t)(current_ma));
+        lv_chart_set_next_value(s_chart_electrical, s_chart_wind_before, (int32_t)(wind_before));
+        lv_chart_set_next_value(s_chart_electrical, s_chart_wind_after, (int32_t)(wind_after));
+        lv_chart_set_next_value(s_chart_electrical, s_chart_power_mw, (int32_t)(power));
+    }
+    if (s_chart_initialized && s_chart_motion) {
+        lv_chart_set_next_value(s_chart_motion, s_chart_fan_rpm, (int32_t)(fan_rpm));
+        lv_chart_set_next_value(s_chart_motion, s_chart_gen_rpm, (int32_t)(gen_rpm));
     }
 
-    update_recent_table();
+    /* Only refresh the table when the RecentData screen is actually on-screen to avoid
+     * heap fragmentation from ~408 lv_table_set_cell_value() allocations per second. */
+    if (ui_RecentData != NULL && lv_screen_active() == ui_RecentData) {
+        update_recent_table();
+    }
 
     /* Update time display (reuse lblFlowRate label area for time - or create separate) */
     /* For now we log the time; the Data screen time label can be added later if needed */
@@ -507,7 +637,7 @@ static void gauges_task(void *pvParameters)
         /* Read sensors */
         float voltage   = sensor_read_voltage();
         float ampere    = sensor_read_ampere();
-        float power     = (voltage >= 0.0f && ampere >= 0.0f) ? voltage * ampere : 0.0f;
+        float power     = (voltage >= 0.0f && ampere >= 0.0f) ? voltage * (ampere * 1000.0f) : 0.0f;
         float fan_rpm     = pulse_controller_read_fan_rpm();
         float gen_rpm     = pulse_controller_read_gen_rpm();
         float wind_before = pulse_controller_read_wind_before();
@@ -517,8 +647,8 @@ static void gauges_task(void *pvParameters)
         ds3231_time_t rtc_time = {0};
         ds3231_get_time(&rtc_time);
 
-        GAUGES_DEBUG("V=%.3f A=%.3f P=%.0f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",
-                 voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after);
+        GAUGES_DEBUG("V=%.3f mA=%.1f PmW=%.0f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",
+             voltage, ampere * 1000.0f, power, fan_rpm, gen_rpm, wind_before, wind_after);
 
         load_recent_samples_from_sd(&rtc_time);
         record_recent_sample(voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after, &rtc_time);

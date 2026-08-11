@@ -31,7 +31,9 @@ void ui_event_btnSettings(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
 
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_screen_change(&ui_Settings, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, &ui_Settings_screen_init);
+        /* No fade: FADE_ON allocates a full-screen ARGB8888 layer (~2.4MB PSRAM) and
+         * re-renders all dirty widgets per frame, causing >5 s lv_timer_handler() on first load. */
+        _ui_screen_change(&ui_Settings, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Settings_screen_init);
     }
 }
 

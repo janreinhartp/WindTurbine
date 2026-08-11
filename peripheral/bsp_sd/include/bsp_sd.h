@@ -21,6 +21,11 @@
 /* Mount point */
 #define SD_MOUNT_POINT  "/sdcard"
 
+/* Retry configuration — card power-up can take up to ~250 ms */
+#define SD_INIT_RETRY_COUNT     3
+#define SD_INIT_POWERUP_DELAY_MS 200   /* wait before first attempt       */
+#define SD_INIT_RETRY_DELAY_MS   500   /* wait between subsequent attempts */
+
 /* Function declarations */
 esp_err_t sd_init(void);
 bool      sd_is_mounted(void);

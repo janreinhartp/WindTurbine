@@ -3,6 +3,8 @@
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
 #include "driver/sdmmc_host.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 /*——————————————————————————————————————Header file declaration end——————————————————————————————————————*/
 
 /*——————————————————————————————————————————Variable declaration—————————————————————————————————————————*/
@@ -28,17 +30,35 @@ esp_err_t sd_init(void)
     };
 
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    /* Restrict to 1-bit, no-DDR mode.
+     * SDMMC_HOST_DEFAULT() enables DDR and 4/8-bit flags which can cause
+     * sdmmc_host_clock_update_command to time out on the ESP32-P4 when the
+     * CMD/D0 lines are driven only by the weak internal pull-ups. */
+    host.flags = SDMMC_HOST_FLAG_1BIT;
     host.max_freq_khz = SDMMC_FREQ_DEFAULT;
 
     sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
-    slot_config.width = 1;  /* 1-wire mode */
+    slot_config.width = 1;
     slot_config.clk = SD_GPIO_CLK;
     slot_config.cmd = SD_GPIO_CMD;
     slot_config.d0  = SD_GPIO_D0;
     slot_config.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 
-    esp_err_t err = esp_vfs_fat_sdmmc_mount(SD_MOUNT_POINT, &host, &slot_config,
-                                             &mount_config, &s_card);
+    /* Allow the SD card's internal power-up sequence to complete */
+    vTaskDelay(pdMS_TO_TICKS(SD_INIT_POWERUP_DELAY_MS));
+
+    esp_err_t err = ESP_FAIL;
+    for (int attempt = 1; attempt <= SD_INIT_RETRY_COUNT; attempt++) {
+        err = esp_vfs_fat_sdmmc_mount(SD_MOUNT_POINT, &host, &slot_config,
+                                      &mount_config, &s_card);
+        if (err == ESP_OK) break;
+        SD_ERROR("Mount attempt %d/%d failed: %s",
+                 attempt, SD_INIT_RETRY_COUNT, esp_err_to_name(err));
+        if (attempt < SD_INIT_RETRY_COUNT) {
+            vTaskDelay(pdMS_TO_TICKS(SD_INIT_RETRY_DELAY_MS));
+        }
+    }
+
     if (err != ESP_OK) {
         if (err == ESP_FAIL) {
             SD_ERROR("Failed to mount filesystem on SD card");

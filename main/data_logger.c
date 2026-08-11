@@ -18,7 +18,7 @@
 #define LOGGER_PERIOD_MS      1000
 #define LOGGER_CORE           1
 
-#define LOG_CSV_HEADER  "Timestamp,Voltage(V),Current(A),Power(W),FanRPM,GeneratorRPM,WindSpeed_Before(m/s),WindSpeed_After(m/s)\n"
+#define LOG_CSV_HEADER  "Timestamp,Voltage(V),Current(mA),Power(mW),FanRPM,GeneratorRPM,WindSpeed_Before(m/s),WindSpeed_After(m/s)\n"
 #define FAN_RPM_RECORD_MIN  20.0f
 
 static char s_current_path[64] = {0};
@@ -110,15 +110,16 @@ static void data_logger_task(void *pvParameters)
 
         /* Read sensor data */
         float voltage   = sensor_read_voltage();
-        float ampere    = sensor_read_ampere();
+        float current_a = sensor_read_ampere();
 
-        /* Skip if voltage or ampere is negative (invalid reading) */
-        if (voltage < 0.0f || ampere < 0.0f) {
-            DATA_LOG_DEBUG("Invalid sensor reading (V=%.3f, A=%.3f), skipping", voltage, ampere);
+        /* Skip if voltage or current is negative (invalid reading) */
+        if (voltage < 0.0f || current_a < 0.0f) {
+            DATA_LOG_DEBUG("Invalid sensor reading (V=%.3f, mA=%.1f), skipping", voltage, current_a * 1000.0f);
             continue;
         }
 
-        float power       = voltage * ampere;
+        float current_ma  = current_a * 1000.0f;
+        float power       = voltage * current_ma;
         /* Gauges task is the single owner that samples+clears PCNT; logger reads cached values. */
         float fan_rpm     = pulse_controller_get_last_fan_rpm();
         float gen_rpm     = pulse_controller_get_last_gen_rpm();
@@ -140,15 +141,15 @@ static void data_logger_task(void *pvParameters)
         fprintf(f, "%04d-%02d-%02d %02d:%02d:%02d,%.3f,%.3f,%.3f,%.1f,%.1f,%.2f,%.2f\n",
             rtc_time.year, rtc_time.month, rtc_time.date,
                 rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
-            voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after);
+            voltage, current_ma, power, fan_rpm, gen_rpm, wind_before, wind_after);
         fflush(f);
         fclose(f);
 
         /* Also log to serial console */
-        DATA_LOG_INFO("%04d-%02d-%02d %02d:%02d:%02d | V=%.3f A=%.3f P=%.3f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",
+        DATA_LOG_INFO("%04d-%02d-%02d %02d:%02d:%02d | V=%.3f mA=%.1f PmW=%.3f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",
                   rtc_time.year, rtc_time.month, rtc_time.date,
                       rtc_time.hours, rtc_time.minutes, rtc_time.seconds,
-                  voltage, ampere, power, fan_rpm, gen_rpm, wind_before, wind_after);
+                  voltage, current_ma, power, fan_rpm, gen_rpm, wind_before, wind_after);
     }
 }
 

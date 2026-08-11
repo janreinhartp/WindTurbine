@@ -24,8 +24,10 @@
 #define INA219_REG_CURRENT      0x04
 #define INA219_REG_CALIBRATION  0x05
 
-/* Configuration: BRNG=1(32V), PGA=3(±320mV), BADC=12bit, SADC=12bit, MODE=continuous */
-#define INA219_CONFIG_32V_320MV 0x399F
+/* Configuration: BRNG=1(32V), PGA=3(±320mV), BADC=128avg(~68ms), SADC=128avg(~68ms), MODE=continuous */
+/* 0x399F (single 12-bit sample) replaced with 0x3FFF (128-sample hardware averaging)                  */
+/* Hardware averaging eliminates ADC noise seen when no load is connected                               */
+#define INA219_CONFIG_32V_320MV 0x3FFF
 
 /* Shunt resistor value in ohms */
 #define INA219_SHUNT_OHMS       0.1f
