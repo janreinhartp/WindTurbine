@@ -41,6 +41,10 @@ esp_err_t sd_init(void)
     };
 
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    /* SDMMC_HOST_DEFAULT() picks slot 1, but slot 1 belongs to the ESP32-C6 Wi-Fi link
+     * (ESP-Hosted, GPIO 14/15/18/19). The TF card is wired to slot 0's fixed pins (GPIO 39/43/44).
+     * Mounting it on slot 1 makes the C6 handshake time out (sdmmc_io_rw_direct returns 0x107). */
+    host.slot = SDMMC_HOST_SLOT_0;
     /* Restrict to 1-bit, no-DDR mode.
      * SDMMC_HOST_DEFAULT() enables DDR and 4/8-bit flags which can cause
      * sdmmc_host_clock_update_command to time out on the ESP32-P4 when the
