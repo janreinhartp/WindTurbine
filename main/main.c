@@ -7,6 +7,8 @@
 #include "data_logger.h"
 #include "bsp_ds3231.h"
 #include "bsp_sd.h"
+#include "wifi_portal.h"
+#include "web_export.h"
 #include "nvs_flash.h"
 #include "esp_lvgl_port.h"
 #include <string.h>
@@ -188,6 +190,20 @@ static void system_init(void) {
         record_init_error("SD Card", err);
     } else {
         MAIN_INFO("SD card init success");
+    }
+
+    // 12. Wi-Fi hotspot + CSV download page (non-critical, ESP32-C6 via ESP-Hosted)
+    MAIN_INFO("Starting Wi-Fi hotspot...");
+    err = wifi_portal_start();
+    if (err != ESP_OK) {
+        record_init_error("Wi-Fi", err);
+    } else {
+        err = web_export_start();
+        if (err != ESP_OK) {
+            record_init_error("CSV web", err);
+        } else {
+            MAIN_INFO("CSV download page ready at %s", WIFI_PORTAL_URL);
+        }
     }
 }
 

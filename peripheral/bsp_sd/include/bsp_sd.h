@@ -30,5 +30,10 @@
 esp_err_t sd_init(void);
 bool      sd_is_mounted(void);
 
+/* Hold around any FATFS access (fopen/fwrite/fread/fclose/opendir/stat).
+ * Only valid after sd_init() has run. */
+void      sd_lock(void);
+void      sd_unlock(void);
+
 /*———————————————————————————————————————Variable declaration end——————————————-—————————————————————————*/
 #endif

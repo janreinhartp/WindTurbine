@@ -52,19 +52,23 @@ static bool ensure_log_file(const ds3231_time_t *time)
         build_log_path(time);
 
         /* Check if file exists, if not write header */
+        sd_lock();
         FILE *f = fopen(s_current_path, "r");
         if (f == NULL) {
             /* New file — write header */
             f = fopen(s_current_path, "w");
             if (f == NULL) {
+                sd_unlock();
                 DATA_LOG_ERROR("Failed to create log file: %s", s_current_path);
                 return false;
             }
             fprintf(f, LOG_CSV_HEADER);
             fclose(f);
+            sd_unlock();
             DATA_LOG_INFO("Created new log file: %s", s_current_path);
         } else {
             fclose(f);
+            sd_unlock();
             DATA_LOG_INFO("Appending to existing log file: %s", s_current_path);
         }
 
@@ -132,8 +136,10 @@ static void data_logger_task(void *pvParameters)
         }
 
         /* Append to CSV file */
+        sd_lock();
         FILE *f = fopen(s_current_path, "a");
         if (f == NULL) {
+            sd_unlock();
             DATA_LOG_ERROR("Failed to open log file: %s", s_current_path);
             continue;
         }
@@ -144,6 +150,7 @@ static void data_logger_task(void *pvParameters)
             voltage, current_ma, power, fan_rpm, gen_rpm, wind_before, wind_after);
         fflush(f);
         fclose(f);
+        sd_unlock();
 
         /* Also log to serial console */
         DATA_LOG_INFO("%04d-%02d-%02d %02d:%02d:%02d | V=%.3f mA=%.1f PmW=%.3f FanRPM=%.1f GenRPM=%.1f WindBefore=%.2f WindAfter=%.2f",

@@ -5,11 +5,14 @@
 #include "driver/sdmmc_host.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 /*——————————————————————————————————————Header file declaration end——————————————————————————————————————*/
 
 /*——————————————————————————————————————————Variable declaration—————————————————————————————————————————*/
 static bool s_mounted = false;
 static sdmmc_card_t *s_card = NULL;
+/* Serializes all FATFS access: data logger writes and CSV web downloads. */
+static SemaphoreHandle_t s_sd_mutex = NULL;
 /*————————————————————————————————————————Variable declaration end———————————————————————————————————————*/
 
 /*—————————————————————————————————————————Functional function———————————————————————————————————————————*/
@@ -22,6 +25,14 @@ esp_err_t sd_init(void)
     }
 
     SD_INFO("Initializing SD card (1-wire SDIO)...");
+
+    if (s_sd_mutex == NULL) {
+        s_sd_mutex = xSemaphoreCreateMutex();
+        if (s_sd_mutex == NULL) {
+            SD_ERROR("Failed to create SD mutex");
+            return ESP_ERR_NO_MEM;
+        }
+    }
 
     esp_vfs_fat_sdmmc_mount_config_t mount_config = {
         .format_if_mount_failed = false,
@@ -78,6 +89,20 @@ esp_err_t sd_init(void)
 bool sd_is_mounted(void)
 {
     return s_mounted;
+}
+
+void sd_lock(void)
+{
+    if (s_sd_mutex != NULL) {
+        xSemaphoreTake(s_sd_mutex, portMAX_DELAY);
+    }
+}
+
+void sd_unlock(void)
+{
+    if (s_sd_mutex != NULL) {
+        xSemaphoreGive(s_sd_mutex);
+    }
 }
 
 /*———————————————————————————————————————Functional function end—————————————————————————————————————————*/

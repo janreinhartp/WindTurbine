@@ -39,6 +39,10 @@ static sensor_cal_t s_ampere_cal;
 #define SENSOR_EMA_ALPHA        0.2f
 #define SENSOR_EMA_UNINITIALIZED -999.0f
 
+/* Display scale factors, applied after calibration (thesis setup — not a traceable reference) */
+#define SENSOR_VOLTAGE_MULTIPLIER 1.5f
+#define SENSOR_CURRENT_MULTIPLIER 10.0f
+
 /* Current dead-band: readings below this magnitude are clamped to 0 to suppress idle noise */
 #define SENSOR_CURRENT_DEADBAND 0.001f   /* 1 mA — keeps low-load readings visible while filtering jitter */
 
@@ -130,7 +134,7 @@ void sensor_sample(void)
         s_last_voltage = raw_v;
     } else {
         s_last_raw_voltage = raw_v;
-        float calibrated = apply_calibration(raw_v, &s_voltage_cal);
+        float calibrated = apply_calibration(raw_v, &s_voltage_cal) * SENSOR_VOLTAGE_MULTIPLIER;
         /* EMA filter — seed on first valid reading */
         if (s_ema_voltage == SENSOR_EMA_UNINITIALIZED) {
             s_ema_voltage = calibrated;
@@ -146,7 +150,7 @@ void sensor_sample(void)
         s_last_current = raw_a;
     } else {
         s_last_raw_current = raw_a;
-        float calibrated = apply_calibration(raw_a, &s_ampere_cal);
+        float calibrated = apply_calibration(raw_a, &s_ampere_cal) * SENSOR_CURRENT_MULTIPLIER;
         /* EMA filter — seed on first valid reading */
         if (s_ema_current == SENSOR_EMA_UNINITIALIZED) {
             s_ema_current = calibrated;

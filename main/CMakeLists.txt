@@ -4,5 +4,6 @@ idf_component_register(SRCS ${main}
                         INCLUDE_DIRS "include" "ui"
                         REQUIRES bsp_extra bsp_display bsp_illuminate bsp_i2c
                                  bsp_ina219 bsp_pcnt bsp_ds3231 bsp_sd
-                                 esp_timer nvs_flash)
+                                 esp_timer nvs_flash
+                                 esp_wifi esp_netif esp_event esp_http_server)
                                  
