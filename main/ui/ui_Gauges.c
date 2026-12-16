@@ -7,9 +7,6 @@
 
 lv_obj_t * uic_btnGaugeData;
 lv_obj_t * uic_btnGaugeBack;
-lv_obj_t * uic_titWaterFlow;
-lv_obj_t * uic_gWaterFlowValue;
-lv_obj_t * uic_gWaterFlow;
 lv_obj_t * uic_titPower;
 lv_obj_t * uic_gPowerValue;
 lv_obj_t * uic_gPower;
@@ -22,9 +19,6 @@ lv_obj_t * uic_gAmpere;
 lv_obj_t * uic_titVoltage;
 lv_obj_t * uic_gVoltageValue;
 lv_obj_t * uic_gVoltage;
-lv_obj_t * uic_titWindAfter;
-lv_obj_t * uic_gWindAfterValue;
-lv_obj_t * uic_gWindAfter;
 lv_obj_t * uic_titFanRpm;
 lv_obj_t * uic_gFanRpmValue;
 lv_obj_t * uic_gFanRPM;
@@ -42,12 +36,6 @@ lv_obj_t * ui_titRpm = NULL;
 lv_obj_t * ui_gPower = NULL;
 lv_obj_t * ui_gPowerValue = NULL;
 lv_obj_t * ui_titPower = NULL;
-lv_obj_t * ui_gWaterFlow = NULL;
-lv_obj_t * ui_gWaterFlowValue = NULL;
-lv_obj_t * ui_titWaterFlow = NULL;
-lv_obj_t * ui_gWindAfter = NULL;
-lv_obj_t * ui_gWindAfterValue = NULL;
-lv_obj_t * ui_titWindAfter = NULL;
 lv_obj_t * ui_gFanRPM = NULL;
 lv_obj_t * ui_gFanRpmValue = NULL;
 lv_obj_t * ui_titFanRpm = NULL;
@@ -152,17 +140,11 @@ void ui_Gauges_screen_init(void)
                        -320, 350, "Gen RPM", "0.0 RPM", 0x808080, &lv_font_montserrat_34);
     create_metric_card(ui_Gauges, &ui_gFanRPM, &ui_gFanRpmValue, &ui_titFanRpm,
                        -10, 350, "Fan RPM", "0.0 RPM", 0x2ECC71, &lv_font_montserrat_34);
-    create_metric_card(ui_Gauges, &ui_gWaterFlow, &ui_gWaterFlowValue, &ui_titWaterFlow,
-                       300, 350, "Wind Before", "0.00 m/s", 0xF3E913, &lv_font_montserrat_34);
-
-    create_metric_card(ui_Gauges, &ui_gWindAfter, &ui_gWindAfterValue, &ui_titWindAfter,
-                       -10, 630, "Wind After", "0.00 m/s", 0x27AE60, &lv_font_montserrat_34);
-
     // BACK button
     ui_btnGaugeBack = lv_button_create(ui_Gauges);
     lv_obj_set_size(ui_btnGaugeBack, 220, 90);
     lv_obj_set_align(ui_btnGaugeBack, LV_ALIGN_TOP_MID);
-    lv_obj_set_pos(ui_btnGaugeBack, -130, 910);
+    lv_obj_set_pos(ui_btnGaugeBack, -130, 630);
     lv_obj_add_flag(ui_btnGaugeBack, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_remove_flag(ui_btnGaugeBack, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_radius(ui_btnGaugeBack, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -183,7 +165,7 @@ void ui_Gauges_screen_init(void)
     ui_btnGaugeData = lv_button_create(ui_Gauges);
     lv_obj_set_size(ui_btnGaugeData, 220, 90);
     lv_obj_set_align(ui_btnGaugeData, LV_ALIGN_TOP_MID);
-    lv_obj_set_pos(ui_btnGaugeData, 130, 910);
+    lv_obj_set_pos(ui_btnGaugeData, 130, 630);
     lv_obj_add_flag(ui_btnGaugeData, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_remove_flag(ui_btnGaugeData, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_radius(ui_btnGaugeData, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -216,12 +198,6 @@ void ui_Gauges_screen_init(void)
     uic_gPower = ui_gPower;
     uic_gPowerValue = ui_gPowerValue;
     uic_titPower = ui_titPower;
-    uic_gWaterFlow = ui_gWaterFlow;
-    uic_gWaterFlowValue = ui_gWaterFlowValue;
-    uic_titWaterFlow = ui_titWaterFlow;
-    uic_gWindAfter = ui_gWindAfter;
-    uic_gWindAfterValue = ui_gWindAfterValue;
-    uic_titWindAfter = ui_titWindAfter;
     uic_gFanRPM = ui_gFanRPM;
     uic_gFanRpmValue = ui_gFanRpmValue;
     uic_titFanRpm = ui_titFanRpm;
@@ -249,14 +225,6 @@ void ui_Gauges_screen_destroy(void)
     uic_gPower = NULL; ui_gPower = NULL;
     uic_gPowerValue = NULL; ui_gPowerValue = NULL;
     uic_titPower = NULL; ui_titPower = NULL;
-
-    uic_gWaterFlow = NULL; ui_gWaterFlow = NULL;
-    uic_gWaterFlowValue = NULL; ui_gWaterFlowValue = NULL;
-    uic_titWaterFlow = NULL; ui_titWaterFlow = NULL;
-
-    uic_gWindAfter = NULL; ui_gWindAfter = NULL;
-    uic_gWindAfterValue = NULL; ui_gWindAfterValue = NULL;
-    uic_titWindAfter = NULL; ui_titWindAfter = NULL;
 
     uic_gFanRPM = NULL; ui_gFanRPM = NULL;
     uic_gFanRpmValue = NULL; ui_gFanRpmValue = NULL;

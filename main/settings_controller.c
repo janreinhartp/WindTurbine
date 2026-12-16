@@ -54,6 +54,7 @@ static void copy_value_to_field(float value, lv_obj_t *low_field, lv_obj_t *high
     if (is_one_of(s_active_textarea, low_field, high_field)) {
         target = s_active_textarea;
     }
+    if (target == NULL) target = high_field;
 
     set_textarea_value(target, value);
     show_keyboard(target);
@@ -167,12 +168,8 @@ static void load_wind_calibration_values(void)
     set_textarea_value(ui_txtAmpereActualLow, s_loaded_ampere_cal.actual1);
     set_textarea_value(ui_txtAmpereRawHigh, s_loaded_ampere_cal.raw2);
     set_textarea_value(ui_txtAmpereActualHigh, s_loaded_ampere_cal.actual2);
-    set_textarea_value(ui_txtWindBeforeRpmLow, s_loaded_before_cal.rpm1);
-    set_textarea_value(ui_txtWindBeforeActualLow, s_loaded_before_cal.actual1);
     set_textarea_value(ui_txtWindBeforeRpmHigh, s_loaded_before_cal.rpm2);
     set_textarea_value(ui_txtWindBeforeActualHigh, s_loaded_before_cal.actual2);
-    set_textarea_value(ui_txtWindAfterRpmLow, s_loaded_after_cal.rpm1);
-    set_textarea_value(ui_txtWindAfterActualLow, s_loaded_after_cal.actual1);
     set_textarea_value(ui_txtWindAfterRpmHigh, s_loaded_after_cal.rpm2);
     set_textarea_value(ui_txtWindAfterActualHigh, s_loaded_after_cal.actual2);
 }
@@ -190,12 +187,12 @@ static bool read_calibration_values(sensor_cal_t *voltage, sensor_cal_t *ampere,
     ampere->actual1 = get_textarea_value_or_default(ui_txtAmpereActualLow, s_loaded_ampere_cal.actual1);
     ampere->raw2 = get_textarea_value_or_default(ui_txtAmpereRawHigh, s_loaded_ampere_cal.raw2);
     ampere->actual2 = get_textarea_value_or_default(ui_txtAmpereActualHigh, s_loaded_ampere_cal.actual2);
-    before->rpm1 = get_textarea_value_or_default(ui_txtWindBeforeRpmLow, s_loaded_before_cal.rpm1);
-    before->actual1 = get_textarea_value_or_default(ui_txtWindBeforeActualLow, s_loaded_before_cal.actual1);
+    before->rpm1 = 0.0f;
+    before->actual1 = 0.0f;
     before->rpm2 = get_textarea_value_or_default(ui_txtWindBeforeRpmHigh, s_loaded_before_cal.rpm2);
     before->actual2 = get_textarea_value_or_default(ui_txtWindBeforeActualHigh, s_loaded_before_cal.actual2);
-    after->rpm1 = get_textarea_value_or_default(ui_txtWindAfterRpmLow, s_loaded_after_cal.rpm1);
-    after->actual1 = get_textarea_value_or_default(ui_txtWindAfterActualLow, s_loaded_after_cal.actual1);
+    after->rpm1 = 0.0f;
+    after->actual1 = 0.0f;
     after->rpm2 = get_textarea_value_or_default(ui_txtWindAfterRpmHigh, s_loaded_after_cal.rpm2);
     after->actual2 = get_textarea_value_or_default(ui_txtWindAfterActualHigh, s_loaded_after_cal.actual2);
 
@@ -207,12 +204,12 @@ static bool read_calibration_values(sensor_cal_t *voltage, sensor_cal_t *ampere,
         SETTINGS_ERROR("Invalid current calibration: lower and upper raw current must be different");
         return false;
     }
-    if (!values_differ(before->rpm1, before->rpm2)) {
-        SETTINGS_ERROR("Invalid wind before calibration: lower and upper fan RPM must be different");
+    if (!values_differ(before->rpm2, 0.0f)) {
+        SETTINGS_ERROR("Invalid wind before calibration: upper fan RPM must be non-zero");
         return false;
     }
-    if (!values_differ(after->rpm1, after->rpm2)) {
-        SETTINGS_ERROR("Invalid wind after calibration: lower and upper fan RPM must be different");
+    if (!values_differ(after->rpm2, 0.0f)) {
+        SETTINGS_ERROR("Invalid wind after calibration: upper fan RPM must be non-zero");
         return false;
     }
 
@@ -292,12 +289,9 @@ void settings_controller_on_screen_init(void)
     register_textarea(ui_txtAmpereActualLow);
     register_textarea(ui_txtAmpereRawHigh);
     register_textarea(ui_txtAmpereActualHigh);
-    register_textarea(ui_txtWindBeforeRpmLow);
-    register_textarea(ui_txtWindBeforeActualLow);
     register_textarea(ui_txtWindBeforeRpmHigh);
     register_textarea(ui_txtWindBeforeActualHigh);
-    register_textarea(ui_txtWindAfterRpmLow);
-    register_textarea(ui_txtWindAfterActualLow);
+
     register_textarea(ui_txtWindAfterRpmHigh);
     register_textarea(ui_txtWindAfterActualHigh);
 

@@ -163,6 +163,62 @@ static lv_obj_t *create_calibration_card(lv_obj_t *parent, int32_t x, int32_t y,
     return card;
 }
 
+static lv_obj_t *create_calibration_card_high_only(lv_obj_t *parent, int32_t x, int32_t y, const char *title, uint32_t color,
+                                                    const char *row1, const char *row2,
+                                                    lv_obj_t **row1_high, lv_obj_t **row2_high)
+{
+    lv_obj_t *card = lv_obj_create(parent);
+    lv_obj_set_width(card, 450);
+    lv_obj_set_height(card, 170);
+    lv_obj_set_x(card, x);
+    lv_obj_set_y(card, y);
+    lv_obj_set_align(card, LV_ALIGN_TOP_LEFT);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(card, lv_color_hex(0x101827), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(card, lv_color_hex(0x2D2D44), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(card, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_radius(card, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(card, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_t *title_label = lv_label_create(card);
+    lv_obj_set_x(title_label, 14);
+    lv_obj_set_y(title_label, 10);
+    lv_obj_set_align(title_label, LV_ALIGN_TOP_LEFT);
+    lv_label_set_text(title_label, title);
+    lv_obj_set_style_text_color(title_label, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_t *high_col_label = lv_label_create(card);
+    lv_obj_set_x(high_col_label, 278);
+    lv_obj_set_y(high_col_label, 14);
+    lv_obj_set_align(high_col_label, LV_ALIGN_TOP_LEFT);
+    lv_label_set_text(high_col_label, "UPPER");
+    lv_obj_set_style_text_color(high_col_label, lv_color_hex(0xB8C7D9), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(high_col_label, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_t *row1_label = lv_label_create(card);
+    lv_obj_set_x(row1_label, 14);
+    lv_obj_set_y(row1_label, 60);
+    lv_obj_set_align(row1_label, LV_ALIGN_TOP_LEFT);
+    lv_label_set_text(row1_label, row1);
+    lv_obj_set_style_text_color(row1_label, lv_color_hex(0xDDE6EF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(row1_label, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_t *row2_label = lv_label_create(card);
+    lv_obj_set_x(row2_label, 14);
+    lv_obj_set_y(row2_label, 108);
+    lv_obj_set_align(row2_label, LV_ALIGN_TOP_LEFT);
+    lv_label_set_text(row2_label, row2);
+    lv_obj_set_style_text_color(row2_label, lv_color_hex(0xDDE6EF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(row2_label, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    *row1_high = create_input_cell(card, 276, 52);
+    *row2_high = create_input_cell(card, 276, 100);
+
+    return card;
+}
+
 static void style_button(lv_obj_t *button, uint32_t accent_color)
 {
     lv_obj_set_style_radius(button, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -273,16 +329,20 @@ void ui_Settings_screen_init(void)
                             &ui_txtAmpereActualLow, &ui_txtAmpereActualHigh);
     ui_btnCopyAmpereRaw = create_copy_button(ui_SettingsContainer, 800, 10);
 
-    create_calibration_card(ui_SettingsContainer, 0, 188, "WIND BEFORE", 0xF3E913,
+    create_calibration_card_high_only(ui_SettingsContainer, 0, 188, "WIND BEFORE", 0xF3E913,
                             "FAN RPM", "ACTUAL WIND",
-                            &ui_txtWindBeforeRpmLow, &ui_txtWindBeforeRpmHigh,
-                            &ui_txtWindBeforeActualLow, &ui_txtWindBeforeActualHigh);
+                            &ui_txtWindBeforeRpmHigh,
+                            &ui_txtWindBeforeActualHigh);
+    ui_txtWindBeforeRpmLow = NULL;
+    ui_txtWindBeforeActualLow = NULL;
     ui_btnCopyWindBeforeRpm = create_copy_button(ui_SettingsContainer, 330, 198);
 
-    create_calibration_card(ui_SettingsContainer, 470, 188, "WIND AFTER", 0x27AE60,
+    create_calibration_card_high_only(ui_SettingsContainer, 470, 188, "WIND AFTER", 0x27AE60,
                             "FAN RPM", "ACTUAL WIND",
-                            &ui_txtWindAfterRpmLow, &ui_txtWindAfterRpmHigh,
-                            &ui_txtWindAfterActualLow, &ui_txtWindAfterActualHigh);
+                            &ui_txtWindAfterRpmHigh,
+                            &ui_txtWindAfterActualHigh);
+    ui_txtWindAfterRpmLow = NULL;
+    ui_txtWindAfterActualLow = NULL;
     ui_btnCopyWindAfterRpm = create_copy_button(ui_SettingsContainer, 800, 198);
 
     ui_txtbSettingsCurrentValue = ui_txtVoltageRawLow;

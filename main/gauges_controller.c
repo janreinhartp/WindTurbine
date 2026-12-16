@@ -551,28 +551,6 @@ static void update_ui(float voltage, float ampere, float power,
         lv_label_set_text(ui_titPower, "POWER mW");
     }
 
-    if (ui_titWaterFlow) {
-        lv_label_set_text(ui_titWaterFlow, "WIND BEFORE");
-    }
-    if (ui_gWaterFlow) {
-        lv_arc_set_value(ui_gWaterFlow, map_to_percent(wind_before, WIND_SPEED_MIN, WIND_SPEED_MAX));
-    }
-    if (ui_gWaterFlowValue) {
-        snprintf(buf, sizeof(buf), "%.2f m/s", wind_before);
-        lv_label_set_text(ui_gWaterFlowValue, buf);
-    }
-
-    if (ui_titWindAfter) {
-        lv_label_set_text(ui_titWindAfter, "WIND AFTER");
-    }
-    if (ui_gWindAfter) {
-        lv_arc_set_value(ui_gWindAfter, map_to_percent(wind_after, WIND_SPEED_MIN, WIND_SPEED_MAX));
-    }
-    if (ui_gWindAfterValue) {
-        snprintf(buf, sizeof(buf), "%.2f m/s", wind_after);
-        lv_label_set_text(ui_gWindAfterValue, buf);
-    }
-
     /* === Data Screen === */
     if (ui_lblVoltageValue) {
         snprintf(buf, sizeof(buf), "%.3f V", voltage);
