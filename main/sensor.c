@@ -47,6 +47,11 @@ static float s_ema_current = SENSOR_EMA_UNINITIALIZED;
 static float s_last_raw_voltage = 0.0f;
 static float s_last_raw_current = 0.0f;
 
+/* Filtered readings produced by the most recent sensor_sample().
+ * Start negative so consumers treat them as invalid until the first sample. */
+static float s_last_voltage = -1.0f;
+static float s_last_current = -1.0f;
+
 /*————————————————————————————————————————Variable declaration end———————————————————————————————————————*/
 
 /*—————————————————————————————————————————Internal functions————————————————————————————————————————————*/
@@ -117,43 +122,60 @@ esp_err_t sensor_init(void)
     return ESP_OK;
 }
 
+void sensor_sample(void)
+{
+    /* Voltage: read, calibrate, filter. Negative = INA219 error (passed through). */
+    float raw_v = ina219_read_bus_voltage();
+    if (raw_v < 0.0f) {
+        s_last_voltage = raw_v;
+    } else {
+        s_last_raw_voltage = raw_v;
+        float calibrated = apply_calibration(raw_v, &s_voltage_cal);
+        /* EMA filter — seed on first valid reading */
+        if (s_ema_voltage == SENSOR_EMA_UNINITIALIZED) {
+            s_ema_voltage = calibrated;
+        } else {
+            s_ema_voltage = SENSOR_EMA_ALPHA * calibrated + (1.0f - SENSOR_EMA_ALPHA) * s_ema_voltage;
+        }
+        s_last_voltage = s_ema_voltage;
+    }
+
+    /* Current: read, calibrate, filter, dead-band. */
+    float raw_a = ina219_read_current();
+    if (raw_a < 0.0f) {
+        s_last_current = raw_a;
+    } else {
+        s_last_raw_current = raw_a;
+        float calibrated = apply_calibration(raw_a, &s_ampere_cal);
+        /* EMA filter — seed on first valid reading */
+        if (s_ema_current == SENSOR_EMA_UNINITIALIZED) {
+            s_ema_current = calibrated;
+        } else {
+            s_ema_current = SENSOR_EMA_ALPHA * calibrated + (1.0f - SENSOR_EMA_ALPHA) * s_ema_current;
+        }
+        /* Dead-band: clamp near-zero current noise to 0 */
+        if (s_ema_current > -SENSOR_CURRENT_DEADBAND && s_ema_current < SENSOR_CURRENT_DEADBAND) {
+            s_ema_current = 0.0f;
+        }
+        s_last_current = s_ema_current;
+    }
+}
+
 float sensor_read_voltage(void)
 {
-    float raw = ina219_read_bus_voltage();
-    if (raw < 0.0f) return raw;  /* Error from INA219 */
-    s_last_raw_voltage = raw;
-    float calibrated = apply_calibration(raw, &s_voltage_cal);
-    /* EMA filter — seed on first valid reading */
-    if (s_ema_voltage == SENSOR_EMA_UNINITIALIZED) {
-        s_ema_voltage = calibrated;
-    } else {
-        s_ema_voltage = SENSOR_EMA_ALPHA * calibrated + (1.0f - SENSOR_EMA_ALPHA) * s_ema_voltage;
-    }
-    return s_ema_voltage;
+    /* Cached result of the last sensor_sample(); does not touch I2C or the filter. */
+    return s_last_voltage;
 }
 
 float sensor_read_ampere(void)
 {
-    float raw = ina219_read_current();
-    if (raw < 0.0f) return raw;  /* Error from INA219 */
-    s_last_raw_current = raw;
-    float calibrated = apply_calibration(raw, &s_ampere_cal);
-    /* EMA filter — seed on first valid reading */
-    if (s_ema_current == SENSOR_EMA_UNINITIALIZED) {
-        s_ema_current = calibrated;
-    } else {
-        s_ema_current = SENSOR_EMA_ALPHA * calibrated + (1.0f - SENSOR_EMA_ALPHA) * s_ema_current;
-    }
-    /* Dead-band: clamp near-zero current noise to 0 */
-    if (s_ema_current > -SENSOR_CURRENT_DEADBAND && s_ema_current < SENSOR_CURRENT_DEADBAND) {
-        s_ema_current = 0.0f;
-    }
-    return s_ema_current;
+    /* Cached result of the last sensor_sample(); does not touch I2C or the filter. */
+    return s_last_current;
 }
 
 float sensor_read_raw_voltage(void)
 {
-    /* Return the value cached by the last sensor_read_voltage() call.
+    /* Return the value cached by the last sensor_sample() call.
      * Avoids a live I2C read inside lv_timer_handler() (settings live-value labels). */
     return s_last_raw_voltage;
 }

@@ -612,7 +612,9 @@ static void gauges_task(void *pvParameters)
     GAUGES_INFO("Gauges task started (period=%dms)", GAUGES_PERIOD_MS);
 
     while (1) {
-        /* Read sensors */
+        /* Single owner of the sensor sample: updates the EMA once per cycle.
+         * The data logger reads the cached values via sensor_read_*(). */
+        sensor_sample();
         float voltage   = sensor_read_voltage();
         float ampere    = sensor_read_ampere();
         float power     = (voltage >= 0.0f && ampere >= 0.0f) ? voltage * (ampere * 1000.0f) : 0.0f;

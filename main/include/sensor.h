@@ -23,7 +23,11 @@ typedef struct {
 /* Function declarations */
 esp_err_t sensor_init(void);
 
-/* Calibrated readings */
+/* Take one INA219 sample and update the EMA-filtered values. Call once per cycle
+ * from the owning task (gauges). */
+void sensor_sample(void);
+
+/* Calibrated, filtered readings from the last sensor_sample(). Do not advance the filter. */
 float sensor_read_voltage(void);
 float sensor_read_ampere(void);
 
