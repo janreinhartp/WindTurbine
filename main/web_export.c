@@ -75,7 +75,8 @@ static int collect_log_files(web_file_t *files, int max_files)
         }
 
         char path[8 + WEB_NAME_LEN];
-        snprintf(path, sizeof(path), "%s/%s", SD_MOUNT_POINT, entry->d_name);
+        /* The name is exactly WEB_LOG_NAME_LEN chars (checked above); the precision tells GCC so. */
+        snprintf(path, sizeof(path), "%s/%.*s", SD_MOUNT_POINT, (int)WEB_LOG_NAME_LEN, entry->d_name);
         struct stat st;
         if (stat(path, &st) != 0) {
             continue;
