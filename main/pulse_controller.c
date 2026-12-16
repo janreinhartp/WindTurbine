@@ -11,6 +11,8 @@
 /* Default configuration */
 #define DEFAULT_WIND_FACTOR    0.01f   /* Fan RPM to wind speed conversion factor */
 #define DEFAULT_RPM_PPR        1.0f    /* Pulses per revolution */
+#define FAN_RPM_MULTIPLIER     1.0f    /* Fan RPM is used as measured */
+#define GEN_RPM_MULTIPLIER     1.5f    /* Generator RPM = measured RPM x 1.5 */
 #define DEFAULT_WIND_RPM_LOW   0.0f
 #define DEFAULT_WIND_RPM_HIGH  100.0f
 
@@ -34,6 +36,7 @@
 typedef struct {
     int unit_index;
     float ppr;
+    float multiplier;   /* applied after the PPR conversion */
     float last_rpm;
     int64_t last_sample_us;
 } rpm_channel_t;
@@ -41,10 +44,12 @@ typedef struct {
 static rpm_channel_t s_fan = {
     .unit_index = PCNT_FAN_UNIT,
     .ppr = DEFAULT_RPM_PPR,
+    .multiplier = FAN_RPM_MULTIPLIER,
 };
 static rpm_channel_t s_gen = {
     .unit_index = PCNT_GEN_UNIT,
     .ppr = DEFAULT_RPM_PPR,
+    .multiplier = GEN_RPM_MULTIPLIER,
 };
 static float s_wind_before_factor = DEFAULT_WIND_FACTOR;
 static float s_wind_after_factor  = DEFAULT_WIND_FACTOR;
@@ -94,8 +99,8 @@ esp_err_t pulse_controller_init(void)
     s_fan.last_sample_us = now_us;
     s_gen.last_sample_us = now_us;
 
-    PULSE_INFO("Pulse controller initialized (fan_gpio=%d, gen_gpio=%d, fan_ppr=%.1f, gen_ppr=%.1f, wind_before=%.3f, wind_after=%.3f)",
-               PCNT_FAN_RPM_GPIO, PCNT_GEN_RPM_GPIO, s_fan.ppr, s_gen.ppr,
+    PULSE_INFO("Pulse controller initialized (fan_gpio=%d, gen_gpio=%d, fan_ppr=%.1f, gen_ppr=%.1f, gen_mult=%.2f, wind_before=%.3f, wind_after=%.3f)",
+               PCNT_FAN_RPM_GPIO, PCNT_GEN_RPM_GPIO, s_fan.ppr, s_gen.ppr, s_gen.multiplier,
                s_wind_before_factor, s_wind_after_factor);
     return ESP_OK;
 }
@@ -117,9 +122,9 @@ static float sample_rpm_channel(rpm_channel_t *channel)
 
     float elapsed_sec = (float)elapsed_us / 1000000.0f;
 
-    /* RPM = (pulses / ppr) / elapsed_sec * 60 */
+    /* RPM = (pulses / ppr) / elapsed_sec * 60 * multiplier */
     if (channel->ppr > 0.0f) {
-        channel->last_rpm = ((float)count / channel->ppr) / elapsed_sec * 60.0f;
+        channel->last_rpm = ((float)count / channel->ppr) / elapsed_sec * 60.0f * channel->multiplier;
     } else {
         channel->last_rpm = 0.0f;
     }
