@@ -36,11 +36,16 @@
 
 /* Chart configuration */
 #define CHART_POINTS    20
-#define CHART_LOW_RANGE_MAX           20   /* covers V (0-10), Wind (0-10), mA (0-20) */
-#define CHART_POWER_MAX_MW           30
+/* Starting axis tops. Each axis then scales automatically to the largest value in the window. */
+#define CHART_LOW_RANGE_MAX           20   /* V, mA, wind (left axis, top chart) */
+#define CHART_POWER_MAX_MW           30    /* power mW (right axis, top chart) */
 #define CHART_WIND_MAX_MS            10
 #define CHART_FAN_RPM_MAX          1800
 #define CHART_GEN_RPM_MAX          1500
+/* Smallest top an axis can shrink to, so idle readings near zero stay readable. */
+#define CHART_LOW_MIN_TOP            10
+#define CHART_POWER_MIN_TOP          10
+#define CHART_RPM_MIN_TOP           100
 
 /* Recent data table configuration */
 #define RECENT_SAMPLE_COUNT 50
@@ -71,6 +76,11 @@ static lv_chart_series_t *s_chart_wind_after  = NULL;
 static lv_chart_series_t *s_chart_fan_rpm     = NULL;
 static lv_chart_series_t *s_chart_gen_rpm     = NULL;
 static bool s_chart_initialized = false;
+/* Current axis tops, so ranges are only changed when they need to be. */
+static int32_t s_top_low   = CHART_LOW_RANGE_MAX;
+static int32_t s_top_power = CHART_POWER_MAX_MW;
+static int32_t s_top_fan   = CHART_FAN_RPM_MAX;
+static int32_t s_top_gen   = CHART_GEN_RPM_MAX;
 static recent_sample_t s_recent_samples[RECENT_SAMPLE_COUNT] = {0};
 static uint32_t s_recent_next = 0;
 static uint32_t s_recent_count = 0;
@@ -331,6 +341,73 @@ void gauges_controller_refresh_recent_table(void)
     } \
 } while (0)
 
+/* Rounds v up to a tidy axis top: 10, 12, 15, 20, 25, 30, 40, 50, 60, 80 x 10^n. */
+static int32_t chart_nice_top(int32_t v, int32_t min_top)
+{
+    static const int32_t steps[] = {10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100};
+    if (v < min_top) v = min_top;
+
+    int32_t mag = 1;
+    while (mag <= INT32_MAX / 1000 && v > mag * 100) mag *= 10;
+    for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+        if (steps[i] * mag >= v) {
+            return (steps[i] * mag < min_top) ? min_top : steps[i] * mag;
+        }
+    }
+    return 100 * mag;
+}
+
+/* Largest plotted value of a series (empty slots ignored). */
+static int32_t chart_series_max(lv_obj_t *chart, lv_chart_series_t *ser)
+{
+    if (chart == NULL || ser == NULL) return 0;
+    int32_t *y = lv_chart_get_y_array(chart, ser);
+    uint32_t n = lv_chart_get_point_count(chart);
+    int32_t max = 0;
+    for (uint32_t i = 0; y != NULL && i < n; i++) {
+        if (y[i] != LV_CHART_POINT_NONE && y[i] > max) max = y[i];
+    }
+    return max;
+}
+
+/* Sets an axis (and its scale labels) so data_max plus 10% headroom fits. */
+static void chart_autoscale_axis(lv_obj_t *chart, lv_chart_axis_t axis, lv_obj_t *scale,
+                                 int32_t data_max, int32_t min_top, int32_t *current_top)
+{
+    int32_t top = chart_nice_top(data_max + data_max / 10, min_top);
+    if (top == *current_top) return;
+    *current_top = top;
+    lv_chart_set_range(chart, axis, 0, top);
+    if (scale) lv_scale_set_range(scale, 0, top);
+}
+
+static void chart_autoscale_all(void)
+{
+    if (s_chart_electrical) {
+        int32_t low_max = chart_series_max(s_chart_electrical, s_chart_voltage);
+        int32_t m = chart_series_max(s_chart_electrical, s_chart_ampere_ma);
+        if (m > low_max) low_max = m;
+        m = chart_series_max(s_chart_electrical, s_chart_wind_before);
+        if (m > low_max) low_max = m;
+        m = chart_series_max(s_chart_electrical, s_chart_wind_after);
+        if (m > low_max) low_max = m;
+
+        chart_autoscale_axis(s_chart_electrical, LV_CHART_AXIS_PRIMARY_Y, ui_Chart1_Yaxis1,
+                             low_max, CHART_LOW_MIN_TOP, &s_top_low);
+        chart_autoscale_axis(s_chart_electrical, LV_CHART_AXIS_SECONDARY_Y, ui_Chart1_Yaxis2,
+                             chart_series_max(s_chart_electrical, s_chart_power_mw),
+                             CHART_POWER_MIN_TOP, &s_top_power);
+    }
+    if (s_chart_motion) {
+        chart_autoscale_axis(s_chart_motion, LV_CHART_AXIS_PRIMARY_Y, s_chart_motion_yaxis_left,
+                             chart_series_max(s_chart_motion, s_chart_fan_rpm),
+                             CHART_RPM_MIN_TOP, &s_top_fan);
+        chart_autoscale_axis(s_chart_motion, LV_CHART_AXIS_SECONDARY_Y, s_chart_motion_yaxis_right,
+                             chart_series_max(s_chart_motion, s_chart_gen_rpm),
+                             CHART_RPM_MIN_TOP, &s_top_gen);
+    }
+}
+
 /**
  * @brief Initialize the chart with 4 line series
  */
@@ -339,6 +416,10 @@ static void init_data_chart(void)
     if (ui_Chart1 == NULL || s_chart_initialized) return;
 
     s_chart_electrical = ui_Chart1;
+    s_top_low   = CHART_LOW_RANGE_MAX;
+    s_top_power = CHART_POWER_MAX_MW;
+    s_top_fan   = CHART_FAN_RPM_MAX;
+    s_top_gen   = CHART_GEN_RPM_MAX;
 
     /* Top chart: low-range data (Voltage + Current + Wind) */
     lv_obj_set_width(s_chart_electrical, 650);
@@ -584,6 +665,9 @@ static void update_ui(float voltage, float ampere, float power,
     if (s_chart_initialized && s_chart_motion) {
         lv_chart_set_next_value(s_chart_motion, s_chart_fan_rpm, (int32_t)(fan_rpm));
         lv_chart_set_next_value(s_chart_motion, s_chart_gen_rpm, (int32_t)(gen_rpm));
+    }
+    if (s_chart_initialized) {
+        chart_autoscale_all();
     }
 
     /* Only refresh the table when the RecentData screen is actually on-screen to avoid
