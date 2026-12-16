@@ -1,6 +1,11 @@
 # ESP32-C6 Wi-Fi over SDMMC slot 1, 1-bit (same board and wiring as the Charpy project).
 # Slot 0 stays with the SD card (GPIO 39/43/44). The C6 uses GPIO 14/15/18/19/32.
 # Factory C6 firmware matches Elecrow Lesson 17 V1.0, not the V1.2 4-bit wiring.
+
+# Flash must stay in DIO (same as Charpy on this board). In QIO the board boots and reads fine,
+# but NVS writes (Settings > Save) hang the flash and the interrupt watchdog resets the chip.
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+
 CONFIG_ESP_WIFI_REMOTE_ENABLED=y
 CONFIG_ESP_WIFI_REMOTE_LIBRARY_HOSTED=y
 CONFIG_SLAVE_IDF_TARGET_ESP32C6=y

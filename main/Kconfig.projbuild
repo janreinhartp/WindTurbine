@@ -1,0 +1,30 @@
+# Workaround for the IDF component manager "Missing required kconfig option after retry" error.
+#
+# esp_wifi_remote depends on "espressif/esp_hosted >=0.0.6", so the dependency solver also reads
+# newer esp_hosted manifests from the registry. Those make their USB host dependencies conditional
+# on the Kconfig options below, which only newer esp_hosted versions define. We pin esp_hosted 2.7.0
+# (SDIO transport, no USB), so the options never exist and the component manager keeps asking CMake
+# to re-run until the build fails. Defining them here with value 0 turns those rules off.
+# Remove this file if esp_hosted is upgraded to a version that defines them itself.
+#
+# The registry rules read "$CONFIG{...} == 1", so these must be int options (a bool is rejected as
+# "Invalid boolean"). 0 keeps the USB host dependencies out of the build.
+
+menu "ESP-Hosted USB manifest placeholders (leave at 0)"
+
+    config ESP_HOSTED_HOST_USB_CDC_ACM_MANIFEST
+        int "Pull usb_host_cdc_acm (unused, SDIO transport)"
+        range 0 1
+        default 0
+
+    config ESP_HOSTED_HOST_USB_CHERRYUSB_MANIFEST
+        int "Pull cherryusb (unused, SDIO transport)"
+        range 0 1
+        default 0
+
+    config ESP_HOSTED_HOST_USB_RNDIS_MANIFEST
+        int "Pull iot_usbh_rndis (unused, SDIO transport)"
+        range 0 1
+        default 0
+
+endmenu
